@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Learning Gain{% endblock %}
+{% block content %}
+<p class="muted">Are you really improving? This page measures it in two ways: <b>topic pre/post tests</b> (your first quiz on a topic is the pre-test, a later post-test shows what you learned)
+  and the <b>learning loop</b> (every weak concept is practised and re-measured).</p>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card-x kpi"><div class="kpi-icon ic-blue"><i class="bi bi-journal-check"></i></div><div><div class="kpi-num">{{ summary.measured }}/{{ summary.topics }}</div><div class="kpi-label">Topics with pre and post</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-x kpi"><div class="kpi-icon ic-green"><i class="bi bi-graph-up-arrow"></i></div><div><div class="kpi-num">{{ ('%+d' % summary.avg_gain) ~ ' pts' if summary.avg_gain is not none else '-' }}</div><div class="kpi-label">Average gain</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-x kpi"><div class="kpi-icon ic-amber"><i class="bi bi-percent"></i></div><div><div class="kpi-num">{{ (summary.avg_norm_gain ~ '%') if summary.avg_norm_gain is not none else '-' }}</div><div class="kpi-label">Normalised gain</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-x kpi"><div class="kpi-icon ic-red"><i class="bi bi-check2-circle"></i></div><div><div class="kpi-num">{{ loop.improved }}</div><div class="kpi-label">Concepts improved</div></div></div></div>
+</div>
+
+<div class="card-x mb-3" style="height:auto">
+  <div class="card-title-x"><i class="bi bi-clipboard-data"></i> Pre-test and post-test by topic</div>
+  {% if evals %}
+  <div class="table-responsive"><table class="table-x">
+    <thead><tr><th>Topic</th><th>Pre-test</th><th>Post-test</th><th>Gain</th><th>Normalised gain</th><th></th></tr></thead>
+    <tbody>{% for e in evals %}
+      <tr><td class="fw-semibold">{{ e.topic }}<div class="tiny muted">{{ e.quizzes }} quiz(zes), {{ e.practice_answers }} practice answers since the pre-test</div></td>
+        <td>{{ e.pre }}%<div class="tiny muted">{{ e.pre_date }}</div></td>
+        <td>{% if e.post is not none %}{{ e.post }}%<div class="tiny muted">{{ e.post_date }}</div>{% else %}<span class="muted">not taken</span>{% endif %}</td>
+        <td>{% if e.gain is not none %}<b class="{{ 'text-success' if e.gain > 0 else 'text-danger' if e.gain < 0 else '' }}">{{ '%+d' % e.gain }} pts</b>{% else %}-{% endif %}</td>
+        <td>{{ (e.norm_gain ~ '%') if e.norm_gain is not none else '-' }}</td>
+        <td>{% if e.can_post %}
+          <form method="post" action="{{ url_for('quiz_start') }}">{{ csrf_field() }}<input type="hidden" name="topic" value="{{ e.topic }}"><input type="hidden" name="kind" value="post"><button class="btn-soft">Take post-test</button></form>
+          {% else %}<span class="tiny muted">Practise {{ [5 - e.practice_answers, 0]|max }} more answer(s) first</span>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+  <canvas id="gainChart" height="90" class="mt-3"></canvas>
+  {% else %}<p class="muted mb-0">Take a quiz on any topic. That first quiz becomes your pre-test.</p>{% endif %}
+</div>
+
+<div class="card-x mb-3" style="height:auto">
+  <div class="card-title-x"><i class="bi bi-arrow-repeat"></i> Learning loop: concept by concept</div>
+  <p class="muted small">Diagnose the weak concept, practise, re-measure only the answers given after you started, then decide: improved (70%+ after 3 or more answers) or stalled (below 50% after 5 or more answers, so change the approach).</p>
+  {% for c in loop.cycles %}
+    <div class="concept">
+      <div class="concept-head"><span class="concept-name">{{ c.concept }}</span><span class="tag">{{ c.topic }}</span>
+        <span class="status s-{{ 'strong' if c.status == 'improved' else 'weak' if c.status == 'stalled' else 'average' }}">{{ {'improved': 'Improved', 'stalled': 'Stalled', 'active': 'In progress'}[c.status] }}</span></div>
+      <div class="d-flex align-items-center gap-2 small"><span>Before {{ c.pre }}%</span>
+        <div class="bar-track flex-fill"><div class="bar-fill {{ 'b-strong' if c.status == 'improved' else 'b-weak' if c.status == 'stalled' else 'b-average' }}" style="width:{{ c.post if c.post is not none else c.pre }}%"></div></div>
+        <span>{{ ('Now ' ~ c.post ~ '%') if c.post is not none else 'No new answers yet' }}</span></div>
+      <div class="concept-foot"><span>{{ c.next_step }}{% if c.norm_gain is not none %} (normalised gain {{ c.norm_gain }}%){% endif %}</span>
+        {% if c.action == 'practice' %}<form method="post" action="{{ url_for('features.concept_practice') }}">{{ csrf_field() }}<input type="hidden" name="topic" value="{{ c.topic }}"><input type="hidden" name="concept" value="{{ c.concept }}"><button class="btn-soft">Practise</button></form>
+        {% elif c.action == 'tutor' %}<a class="btn-soft" href="{{ url_for('features.chat', q='Teach me ' ~ c.concept ~ ' with a simple example') }}">Ask the tutor</a>{% endif %}</div>
+    </div>
+  {% else %}<p class="muted mb-0">No loops yet. When you answer a question wrong, a loop starts for that concept.</p>{% endfor %}
+</div>
+<div class="why"><i class="bi bi-info-circle"></i> <b>How to read this:</b> gain = post-test minus pre-test. Normalised gain = gain / (100 - pre-test): the share of the possible improvement you achieved.
+  These are your own results and not a controlled experiment, so small numbers of questions can move the percentages a lot.</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script nonce="{{ csp_nonce }}">
+  var rows = {{ evals|tojson }}.filter(function (e) { return e.post !== null; });
+  var el = document.getElementById('gainChart');
+  if (el && rows.length) new Chart(el, { type: 'bar', data: { labels: rows.map(function (e) { return e.topic; }),
+    datasets: [{ label: 'Pre-test %', data: rows.map(function (e) { return e.pre; }), backgroundColor: '#94a3b8', borderRadius: 6 },
+               { label: 'Post-test %', data: rows.map(function (e) { return e.post; }), backgroundColor: '#4f46e5', borderRadius: 6 }] },
+    options: { scales: { y: { min: 0, max: 100 } } } });
+  else if (el) el.style.display = 'none';
+</script>
+{% endblock %}

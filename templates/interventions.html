@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Interventions{% endblock %}
+{% block content %}
+<p class="muted">Log what you did for a student, then see whether it worked. When an action is marked <b>done</b>, the student's numbers at that moment are saved.
+  After the student takes new quizzes, the app compares before and now.</p>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card-x kpi"><div class="kpi-icon ic-blue"><i class="bi bi-clipboard-check"></i></div><div><div class="kpi-num">{{ summary.total }}</div><div class="kpi-label">Logged ({{ summary.planned }} planned, {{ summary.done }} done)</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-x kpi"><div class="kpi-icon ic-green"><i class="bi bi-emoji-smile"></i></div><div><div class="kpi-num">{{ summary.improved }}</div><div class="kpi-label">Improved after action</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-x kpi"><div class="kpi-icon ic-amber"><i class="bi bi-hourglass-split"></i></div><div><div class="kpi-num">{{ summary.waiting }}</div><div class="kpi-label">Waiting for new quizzes</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-x kpi"><div class="kpi-icon ic-red"><i class="bi bi-percent"></i></div><div><div class="kpi-num">{{ (summary.success_rate ~ '%') if summary.success_rate is not none else '-' }}</div><div class="kpi-label">Improvement rate (measured)</div></div></div></div>
+</div>
+<div class="card-x mb-3" style="height:auto"><div class="card-title-x"><i class="bi bi-arrow-repeat"></i> Student learning loops (whole class)</div>
+  <span class="status s-strong" style="margin:0">{{ loops.improved }} improved</span> <span class="status s-average" style="margin:0">{{ loops.active }} in progress</span>
+  <span class="status s-weak" style="margin:0">{{ loops.stalled }} stalled</span>
+  <span class="tiny muted ms-2">Updated when students use the app. Stalled loops need a different approach.</span></div>
+
+<div class="card-x" style="height:auto"><div class="card-title-x"><i class="bi bi-list-check"></i> All interventions</div>
+{% if items %}
+<div class="table-responsive"><table class="table-x">
+  <thead><tr><th>Student</th><th style="min-width:260px">Action</th><th>Status</th><th>Before</th><th>Now</th><th>Outcome</th><th style="min-width:230px">Update</th></tr></thead>
+  <tbody>{% for i in items %}
+    <tr>
+      <td class="fw-semibold">{{ i.student_name }}<div class="tiny muted">{{ i.created[:10] }} by {{ i.teacher_name }}</div></td>
+      <td><span class="prio {{ i.priority }}">{{ i.priority }}</span> {{ i.action }}{% if i.reason %}<div class="tiny muted">{{ i.reason }}</div>{% endif %}{% if i.note %}<div class="tiny">Note: {{ i.note }}</div>{% endif %}</td>
+      <td><span class="status s-{{ 'strong' if i.status == 'done' else 'average' if i.status == 'planned' else 'new' }}" style="margin:0">{{ i.status|capitalize }}</span></td>
+      <td class="small">Avg {{ i.baseline_avg|round|int }}%{% if i.baseline_concept is not none %}<br>{{ i.concept }} {{ i.baseline_concept|round|int }}%{% endif %}<br>Risk {{ i.baseline_risk }}</td>
+      <td class="small">{% if i.outcome.avg_now is not none %}Avg {{ i.outcome.avg_now|round|int }}%{% if i.outcome.concept_now is not none %}<br>{{ i.concept }} {{ i.outcome.concept_now|round|int }}%{% endif %}<br>Risk {{ i.outcome.risk_now }}<br><span class="tiny muted">{{ i.outcome.new_quizzes }} new quiz(zes)</span>{% else %}-{% endif %}</td>
+      <td><span class="badge text-bg-{{ i.outcome.color }}">{{ i.outcome.verdict }}</span></td>
+      <td><form method="post" action="{{ url_for('growth.intervention_update', iid=i.id) }}" class="d-flex gap-1 flex-wrap">{{ csrf_field() }}
+        <select class="form-select form-select-sm" name="status" style="width:110px">{% for s in ['planned', 'done', 'dismissed'] %}<option {{ 'selected' if s == i.status }}>{{ s }}</option>{% endfor %}</select>
+        <input class="form-control form-control-sm" name="note" maxlength="300" placeholder="note" value="{{ i.note or '' }}" style="width:110px">
+        <button class="btn-soft">Save</button></form></td>
+    </tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="muted mb-0">Nothing logged yet. On the Class Dashboard, click <b>Plan</b> or <b>Done</b> under a suggested action.</p>{% endif %}
+</div>
+<div class="why mt-3"><i class="bi bi-info-circle"></i> The outcome is a simple comparison (average score +5 points, concept accuracy +15 points, or a lower risk level counts as improved). It shows an association, not proof that the action caused the change.</div>
+{% endblock %}

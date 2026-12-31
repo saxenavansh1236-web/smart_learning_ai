@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}Live Interview · {{ iv.role }}{% endblock %}
+
+{% block head %}
+<style>
+{% raw %}
+.mi-stage{display:grid;grid-template-columns:1.05fr 1fr;gap:14px}
+@media(max-width:991px){.mi-stage{grid-template-columns:1fr}}
+
+.mi-cam-box{position:relative;border-radius:20px;overflow:hidden;background:#0f172a;aspect-ratio:16/10;border:1px solid var(--line);display:grid;place-items:center}
+.mi-cam-box video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none}
+.mi-cam-box.live video{display:block}
+.mi-cam-box.live .mi-cam-off{display:none}
+.mi-cam-off{text-align:center;color:#94a3b8;padding:18px}
+.mi-cam-off i{font-size:2.4rem;display:block;margin-bottom:6px;opacity:.65}
+.mi-badge-top{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:99px;font-size:.73rem;font-weight:700;background:rgba(15,23,42,.72);color:#fff;backdrop-filter:blur(6px)}
+.mi-dot-rec{width:8px;height:8px;border-radius:50%;background:#64748b}
+.mi-cam-box.live .mi-dot-rec{background:#22c55e;box-shadow:0 0 8px #22c55e}
+.mi-cam-controls{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+.mi-ctrl{border:1px solid rgba(255,255,255,.25);background:rgba(15,23,42,.78);color:#fff;border-radius:99px;padding:6px 14px;font-size:.8rem;font-weight:700;cursor:pointer;backdrop-filter:blur(6px);transition:.15s}
+.mi-ctrl:hover{background:rgba(79,70,229,.88)}
+.mi-ctrl.active{background:#dc2626;border-color:#ef4444}
+
+.mi-ai-box{border-radius:20px;padding:20px;background:linear-gradient(145deg,#1e1b4b,#312e81 55%,#4c1d95);color:#fff;display:flex;flex-direction:column;justify-content:space-between;min-height:220px;border:1px solid rgba(129,140,248,.3)}
+.mi-avatar{width:62px;height:62px;border-radius:50%;background:linear-gradient(135deg,#818cf8,#ec4899);display:grid;place-items:center;font-size:1.75rem;box-shadow:0 0 0 6px rgba(129,140,248,.22);transition:box-shadow .25s}
+.mi-avatar.speaking{box-shadow:0 0 0 12px rgba(56,189,248,.34),0 0 28px rgba(129,140,248,.65)}
+.mi-qtext{font-size:1.12rem;font-weight:700;line-height:1.45;margin:14px 0}
+.mi-followup-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:800;background:#f59e0b;color:#0f172a}
+
+.mi-metrics{display:flex;flex-wrap:wrap;gap:8px;font-size:.78rem}
+.mi-mchip{padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.mi-mic-btn{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:12px;padding:9px 16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#16a34a,#059669);cursor:pointer;transition:.15s}
+.mi-mic-btn.recording{background:linear-gradient(135deg,#dc2626,#e11d48);box-shadow:0 0 0 4px rgba(239,68,68,.28)}
+.mi-mic-btn:disabled{opacity:.55;cursor:not-allowed}
+{% endraw %}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <span class="tag">{{ type_labels.get(iv.interview_type, iv.interview_type) }}</span>
+    <span class="tag">{{ diff_labels.get(iv.difficulty, iv.difficulty) }}</span>
+    <span class="tiny muted ms-2">Question {{ answered_count + 1 }} of {{ total_turns }}</span>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('mock_interview.finish', iid=iv.id) }}">
+      {{ csrf_field() }}
+      <button class="btn btn-sm btn-outline-secondary">Finish &amp; view report</button>
+    </form>
+  </div>
+</div>
+
+<div class="bar-track mb-3" style="height:8px">
+  <div class="bar-fill" style="background:linear-gradient(90deg,var(--brand),var(--brand2));width:{{ (answered_count * 100 // total_turns) if total_turns else 0 }}%"></div>
+</div>
+
+{% if last_eval %}
+<div class="card-x mb-3" style="height:auto;border-left:5px solid {{ '#16a34a' if last_eval.score_overall >= 75 else '#f59e0b' if last_eval.score_overall >= 55 else '#dc2626' }}">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+    <div class="fw-bold small"><i class="bi bi-check2-circle me-1 text-success"></i> Feedback on your previous answer</div>
+    <span class="pill">Score {{ last_eval.score_overall|round|int }}% · Content {{ last_eval.score_content }}/10 · Comm {{ last_eval.score_comm }}/10 · Clarity {{ last_eval.score_clarity }}/10</span>
+  </div>
+  <div class="small mb-1">{{ last_eval.feedback }}</div>
+  <div class="tiny muted"><b>Tip:</b> {{ last_eval.improvements }}</div>
+</div>
+{% endif %}
+
+<!-- Video Call Stage: Candidate Cam + AI Interviewer -->
+<div class="mi-stage mb-3">
+  <div class="mi-cam-box" id="camBox">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div class="mi-cam-off">
+      <i class="bi bi-camera-video-off"></i>
+      <div class="fw-semibold small">Camera is off</div>
+      <div class="tiny">Click <b>Start Cam</b> below to practise on camera.<br>Video stays in your browser (never uploaded).</div>
+    </div>
+    <div class="mi-badge-top">
+      <span class="mi-dot-rec"></span>
+      <span id="camStatus">{{ user.name.split(' ')[0] }} · Standby</span>
+    </div>
+    <div class="mi-cam-controls">
+      <button type="button" class="mi-ctrl" id="camBtn"><i class="bi bi-camera-video"></i> Start Cam</button>
+    </div>
+  </div>
+
+  <div class="mi-ai-box">
+    <div class="d-flex align-items-center gap-3">
+      <div class="mi-avatar" id="aiAvatar"><i class="bi bi-robot"></i></div>
+      <div>
+        <div class="fw-bold">AI Interviewer</div>
+        <div class="tiny" style="opacity:.8">{{ iv.role }} screening</div>
+      </div>
+      <div class="ms-auto d-flex gap-2">
+        {% if turn.is_followup %}
+          <span class="mi-followup-pill"><i class="bi bi-arrow-return-right"></i> Adaptive Follow-up</span>
+        {% else %}
+          <span class="pill" style="background:rgba(255,255,255,.16);color:#fff">{{ turn.category }}</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="mi-qtext" id="questionText">{{ turn.question }}</div>
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div class="d-flex gap-2">
+        <button type="button" class="mi-ctrl" id="speakBtn"><i class="bi bi-volume-up"></i> Read question</button>
+        <button type="button" class="mi-ctrl" id="stopSpeakBtn"><i class="bi bi-volume-mute"></i> Stop</button>
+      </div>
+      <div class="tiny fw-bold" style="opacity:.9"><i class="bi bi-stopwatch me-1"></i> Answer timer: <span id="timerText">0:00</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Answer Composer (Speak OR Type) -->
+<div class="card-x" style="height:auto">
+  <form method="post" action="{{ url_for('mock_interview.answer', iid=iv.id) }}" id="ansForm">
+    {{ csrf_field() }}
+    <input type="hidden" name="turn_id" value="{{ turn.id }}">
+    <input type="hidden" name="answer_mode" id="answerMode" value="typed">
+    <input type="hidden" name="duration_sec" id="durationSec" value="0">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button type="button" class="mi-mic-btn" id="micBtn"><i class="bi bi-mic-fill"></i> Start speaking</button>
+        <span class="tiny muted" id="micHint">Click to dictate your answer, or type directly below. (Chrome/Edge recommended)</span>
+      </div>
+      <div class="mi-metrics">
+        <span class="mi-mchip"><span id="mWords">0</span> words</span>
+        <span class="mi-mchip"><span id="mFillers">0</span> fillers</span>
+        <span class="mi-mchip"><span id="mWpm">0</span> WPM</span>
+      </div>
+    </div>
+
+    <textarea class="form-control mb-2" name="answer" id="ansBox" rows="5" maxlength="4000" required
+              placeholder="Your spoken transcript appears here — or type your answer directly. Try using the STAR method (Situation, Task, Action, Result)!"></textarea>
+    <div class="tiny muted mb-3" id="interimText"></div>
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div class="tiny muted"><i class="bi bi-lightbulb me-1"></i> Aim for 45–120 words with one concrete real-world example.</div>
+      <button class="btn btn-brand" id="submitBtn"><i class="bi bi-send-fill me-1"></i> Submit &amp; evaluate answer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+(function () {
+  var FILLERS = /\b(um|uh|er|ah|like|basically|actually|literally|you know|kind of|sort of|i mean|maybe|stuff|things)\b/gi;
+  var seconds = 0;
+  var timerStarted = false;
+  var timerId = null;
+
+  function startTimer() {
+    if (timerStarted) return;
+    timerStarted = true;
+    timerId = setInterval(function () {
+      seconds++;
+      var m = Math.floor(seconds / 60), s = seconds % 60;
+      document.getElementById('timerText').textContent = m + ':' + (s < 10 ? '0' : '') + s;
+      document.getElementById('durationSec').value = seconds;
+      updateMetrics();
+    }, 1000);
+  }
+
+  // 1. Live speech/typing metrics
+  var ansBox = document.getElementById('ansBox');
+  function updateMetrics() {
+    var txt = (ansBox.value || '').trim();
+    var words = txt ? txt.match(/[A-Za-z0-9']+/g) || [] : [];
+    var fillers = txt ? (txt.match(FILLERS) || []).length : 0;
+    var wpm = seconds >= 5 && words.length > 0 ? Math.round((words.length / seconds) * 60) : 0;
+    document.getElementById('mWords').textContent = words.length;
+    document.getElementById('mFillers').textContent = fillers;
+    document.getElementById('mWpm').textContent = wpm;
+  }
+  ansBox.addEventListener('input', function () {
+    startTimer();
+    updateMetrics();
+  });
+
+  // 2. Live Webcam preview (strictly browser-local, never uploaded)
+  var stream = null;
+  var camBtn = document.getElementById('camBtn');
+  var camBox = document.getElementById('camBox');
+  var camVideo = document.getElementById('camVideo');
+  var camStatus = document.getElementById('camStatus');
+
+  function stopCam() {
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    camVideo.srcObject = null;
+    camBox.classList.remove('live');
+    camBtn.classList.remove('active');
+    camBtn.innerHTML = '<i class="bi bi-camera-video"></i> Start Cam';
+    camStatus.textContent = camStatus.textContent.split('·')[0].trim() + ' · Standby';
+  }
+  camBtn.addEventListener('click', function () {
+    if (stream) { stopCam(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('Your browser does not support webcam access here. Use Chrome or Edge on localhost/HTTPS.');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(function (s) {
+      stream = s;
+      camVideo.srcObject = s;
+      camBox.classList.add('live');
+      camBtn.classList.add('active');
+      camBtn.innerHTML = '<i class="bi bi-camera-video-off"></i> Turn Off Cam';
+      camStatus.textContent = camStatus.textContent.split('·')[0].trim() + ' · On Cam';
+    }).catch(function () {
+      alert('Camera permission denied or no webcam found. You can still complete the interview with mic or typing!');
+    });
+  });
+
+  // 3. AI Voice (reads question aloud via speechSynthesis)
+  var qText = document.getElementById('questionText').textContent;
+  var aiAvatar = document.getElementById('aiAvatar');
+  function speakQ() {
+    if (!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(qText);
+    u.lang = 'en-IN';
+    u.rate = 0.98;
+    u.onstart = function () { aiAvatar.classList.add('speaking'); };
+    u.onend = function () { aiAvatar.classList.remove('speaking'); };
+    u.onerror = function () { aiAvatar.classList.remove('speaking'); };
+    speechSynthesis.speak(u);
+  }
+  document.getElementById('speakBtn').addEventListener('click', speakQ);
+  document.getElementById('stopSpeakBtn').addEventListener('click', function () {
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    aiAvatar.classList.remove('speaking');
+  });
+
+  // 4. Speech-to-Text Microphone Dictation (continuous)
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var micBtn = document.getElementById('micBtn');
+  var micHint = document.getElementById('micHint');
+  var interimEl = document.getElementById('interimText');
+  var recognition = null;
+  var recording = false;
+
+  if (!SR) {
+    micBtn.disabled = true;
+    micHint.textContent = 'Voice input requires Chrome or Edge — please type your answer below.';
+  } else {
+    micBtn.addEventListener('click', function () {
+      if (recording && recognition) {
+        recognition.stop();
+        return;
+      }
+      startTimer();
+      recognition = new SR();
+      recognition.lang = 'en-IN';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      var baseText = ansBox.value ? ansBox.value.trim() + ' ' : '';
+
+      recognition.onstart = function () {
+        recording = true;
+        micBtn.classList.add('recording');
+        micBtn.innerHTML = '<i class="bi bi-stop-circle-fill"></i> Stop speaking';
+        micHint.textContent = 'Listening... speak naturally. Click Stop when done.';
+        document.getElementById('answerMode').value = 'voice';
+      };
+      recognition.onresult = function (e) {
+        var finalChunk = '', interim = '';
+        for (var i = 0; i < e.results.length; i++) {
+          if (e.results[i].isFinal) finalChunk += e.results[i][0].transcript + ' ';
+          else interim += e.results[i][0].transcript;
+        }
+        ansBox.value = (baseText + finalChunk).trim();
+        interimEl.textContent = interim ? 'Hearing: ' + interim : '';
+        updateMetrics();
+      };
+      recognition.onerror = function () {
+        micHint.textContent = 'Mic error or permission denied. You can continue typing.';
+      };
+      recognition.onend = function () {
+        recording = false;
+        micBtn.classList.remove('recording');
+        micBtn.innerHTML = '<i class="bi bi-mic-fill"></i> Start speaking';
+        interimEl.textContent = '';
+        micHint.textContent = 'Review or edit your answer, then click Submit.';
+      };
+      recognition.start();
+    });
+  }
+
+  document.getElementById('ansForm').addEventListener('submit', function () {
+    if (recognition && recording) recognition.stop();
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    if (timerId) clearInterval(timerId);
+    stopCam();
+    var b = document.getElementById('submitBtn');
+    b.disabled = true;
+    b.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Evaluating answer...';
+  });
+})();
+</script>
+{% endblock %}

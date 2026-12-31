@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Revision{% endblock %}
+{% block content %}
+<p class="muted">Questions you answered wrong come back after 1, 3, 7, 14 and 30 days. Each correct revision moves a question to a longer gap, until it is learned.</p>
+<div class="card-x mb-3">
+  <div class="d-flex flex-wrap gap-4 align-items-center">
+    <div><div class="kpi-num">{{ due }}</div><div class="muted">due today</div></div>
+    <div><div class="kpi-num">{{ pending|length }}</div><div class="muted">waiting in total</div></div>
+    <div class="ms-auto d-flex gap-2">
+      <form method="post" action="{{ url_for('features.revision_start') }}">{{ csrf_field() }}<button class="btn btn-brand" {{ '' if due else 'disabled' }}>Start due revision</button></form>
+      <form method="post" action="{{ url_for('features.revision_start') }}">{{ csrf_field() }}<input type="hidden" name="all" value="1"><button class="btn btn-outline-primary" {{ '' if pending else 'disabled' }}>Practise all waiting now</button></form>
+    </div>
+  </div>
+</div>
+{% if pending %}
+<div class="card-x"><table class="table-x"><thead><tr><th>Question</th><th>Concept</th><th>Box</th><th>Next revision</th></tr></thead>
+  <tbody>{% for q in pending %}<tr><td>{{ q.question }}</td><td><span class="tag">{{ q.subtopic or q.topic }}</span></td><td>{{ q.box + 1 }}/5</td><td>{{ q.due_date }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="alert alert-info">Nothing to revise yet. Wrong answers from your quizzes will appear here.</div>{% endif %}
+{% endblock %}

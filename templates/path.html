@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Learning Path{% endblock %}
+{% block content %}
+<p class="muted">Weaknesses are found per concept, not per subject. A student can be good at Python overall and still weak in Loops.</p>
+{% if not data.has_data %}
+  <div class="alert alert-info">Take a quiz first. Your concepts appear here after your first results.</div>
+{% else %}
+{% if data.missed %}
+<div class="card-x mb-3" style="height:auto">
+  <div class="card-title-x"><i class="bi bi-exclamation-circle"></i> Concepts you missed</div>
+  <p class="muted small">A concept is called <b>weak</b> only after 2 or more attempts. These concepts have wrong answers, so practise them now.</p>
+  {% for t in data.missed[:8] %}
+    <div class="concept"><div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+      <div><span class="concept-name">{{ t.topic }}</span> <span class="tag">{{ t.main_topic }}</span>
+        <span class="tiny muted ms-1">{{ t.wrong }} wrong of {{ t.attempted }}</span></div>
+      <div class="d-flex gap-2">
+        <a class="btn-soft" href="{{ url_for('features.chat', q='Teach me ' ~ t.topic ~ ' with a simple example') }}">Ask the tutor</a>
+        <form method="post" action="{{ url_for('features.concept_practice') }}">{{ csrf_field() }}
+          <input type="hidden" name="topic" value="{{ t.main_topic }}"><input type="hidden" name="concept" value="{{ t.topic }}">
+          <button class="btn-soft">Practise</button></form></div></div></div>
+  {% endfor %}
+</div>
+{% endif %}
+{% if not data.plans and not data.missed %}
+  <div class="alert alert-success">🎉 No weak concepts right now. Try a new topic to keep growing.</div>
+{% endif %}
+{% for plan in data.plans %}
+<div class="card-x mb-3">
+  <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+    <h5 class="fw-bold mb-0">Practice plan: {{ plan.concept }} <span class="tag">{{ plan.topic }}</span></h5>
+    <span><span class="status s-weak" style="margin:0">{{ plan.accuracy|round|int }}% · {{ plan.level }}</span></span>
+  </div>
+  <p class="muted small">{{ plan.wrong }} wrong in {{ plan.attempted }} attempt(s). Goal: reach {{ plan.target }}% on this concept.</p>
+  <div class="row g-4">
+    <div class="col-lg-7">
+      {% for st in plan.steps %}
+        <div class="step-line"><div class="fw-semibold">{{ st.when }} · {{ st.title }}</div>
+          <div class="muted small mb-1">{{ st.detail }}</div>
+          {% if st.action == 'practice' %}
+            <form method="post" action="{{ url_for('features.concept_practice') }}" class="d-inline">{{ csrf_field() }}
+              <input type="hidden" name="topic" value="{{ plan.topic }}"><input type="hidden" name="concept" value="{{ plan.concept }}">
+              <button class="btn-soft">Start practice</button></form>
+          {% elif st.action == 'tutor' %}<a class="btn-soft" href="{{ url_for('features.chat', q='Teach me ' ~ plan.concept ~ ' with a simple example') }}">Ask the tutor</a>
+          {% elif st.action == 'revision' %}<a class="btn-soft" href="{{ url_for('features.revision') }}">Open revision</a>
+          {% elif st.action == 'quiz' %}
+            <form method="post" action="{{ url_for('quiz_start') }}" class="d-inline">{{ csrf_field() }}
+              <input type="hidden" name="topic" value="{{ plan.topic }}"><button class="btn-soft">Start {{ plan.topic }} quiz</button></form>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="col-lg-5">
+      <div class="fw-semibold mb-2">Study resources</div>
+      <div class="d-flex flex-wrap gap-2">{% for r in plan.resources %}
+        <a class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener noreferrer" href="{{ r.url }}">{{ r.type }}: {{ r.name }}</a>{% endfor %}</div>
+      <p class="tiny muted mt-2">These buttons open a search so you can choose the source you like.</p>
+    </div>
+  </div>
+</div>
+{% endfor %}
+<div class="card-x mt-4">
+  <div class="card-title-x"><i class="bi bi-diagram-3"></i> All concepts</div>
+  <div class="table-responsive"><table class="table-x">
+    <thead><tr><th>Concept</th><th>Topic</th><th style="width:34%">Accuracy</th><th>Attempts</th><th>Status</th></tr></thead>
+    <tbody>{% for t in data.concepts %}
+      <tr><td class="fw-semibold">{{ t.topic }}</td><td><span class="tag">{{ t.main_topic }}</span></td>
+        <td><div class="bar-track"><div class="bar-fill b-{{ t.status }}" style="width:{{ t.accuracy }}%"></div></div><span class="tiny muted">{{ t.accuracy|round|int }}%</span></td>
+        <td>{{ t.attempted }}</td>
+        <td><span class="status s-{{ t.status }}" style="margin:0">{{ {'weak': 'Weak', 'average': 'Average', 'strong': 'Strong', 'new': 'Needs more data'}[t.status] }}</span></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="tiny muted mt-2 mb-0">A concept is rated after 2 attempts: below 50% = weak, 80% or more = strong.</p>
+</div>
+
+{% endif %}
+{% endblock %}

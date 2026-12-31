@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Class Dashboard{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card-x kpi"><div class="kpi-icon ic-blue"><i class="bi bi-people"></i></div><div><div class="kpi-num">{{ rows|length }}</div><div class="kpi-label">Students</div></div></div></div>
+  <div class="col-md-4"><div class="card-x kpi"><div class="kpi-icon ic-red"><i class="bi bi-exclamation-octagon"></i></div><div><div class="kpi-num">{{ high }}</div><div class="kpi-label">High-risk students</div></div></div></div>
+  <div class="col-md-4"><div class="card-x kpi"><div class="kpi-icon ic-amber"><i class="bi bi-bullseye"></i></div><div><div class="kpi-num">{{ weak_concepts|length }}</div><div class="kpi-label">Class weak concepts</div></div></div></div>
+</div>
+
+{% if class_acts %}
+<div class="card-x mb-3"><div class="card-title-x"><i class="bi bi-megaphone"></i> Recommended for the whole class</div>
+  {% for a in class_acts %}<div class="mb-2"><span class="prio {{ a.priority }}">{{ a.priority }}</span> <b>{{ a.action }}</b><div class="muted small">{{ a.reason }}</div></div>{% endfor %}</div>
+{% endif %}
+
+<div class="card-x mb-3"><div class="card-title-x"><i class="bi bi-person-lines-fill"></i> Students and suggested actions (highest risk first)</div>
+  {% if rows %}
+  <div class="table-responsive"><table class="table-x">
+    <thead><tr><th>Student</th><th>Avg</th><th>Prediction</th><th>Risk</th><th style="min-width:300px">Suggested action</th><th>Attendance %</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr>
+        <td class="fw-semibold">{{ r.name }}<div class="tiny muted">{{ r.email }}</div></td>
+        <td>{{ r.s.avg_score|round|int }}%</td>
+        <td>{% if r.pred %}{{ r.pred.label }}<div class="tiny muted">{{ r.pred.confidence|round|int }}% confidence</div>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td><span class="status s-{{ 'weak' if r.warn.color == 'danger' else 'average' if r.warn.color == 'warning' else 'strong' if r.warn.color == 'success' else 'new' }}" style="margin:0">{{ r.warn.level }}</span></td>
+        <td>{% for a in r.actions[:2] %}<div class="mb-1"><span class="prio {{ a.priority }}">{{ a.priority }}</span> {{ a.action }}<div class="tiny muted">{{ a.reason }}</div></div>{% endfor %}</td>
+        <td><form method="post" action="{{ url_for('features.teacher_attendance') }}" class="d-flex gap-1">{{ csrf_field() }}
+          <input type="hidden" name="user_id" value="{{ r.id }}">
+          <input class="form-control form-control-sm" style="width:78px" type="number" min="0" max="100" name="attendance" value="{{ '%.0f'|format(r.s.attendance) if r.s.attendance is not none else '' }}" placeholder="—" required>
+          <button class="btn-soft">Save</button></form></td>
+        <td><a class="btn-soft" href="{{ url_for('features.teacher_student', uid=r.id) }}">Report</a></td>
+      </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted mb-0">No students have registered yet.</p>{% endif %}
+</div>
+
+<div class="card-x"><div class="card-title-x"><i class="bi bi-bar-chart"></i> Class-wide concept accuracy</div>
+  {% if weak_concepts %}<p>{% for c in weak_concepts %}<span class="status s-weak" style="margin:0 4px 4px 0;display:inline-block">{{ c.topic }}: {{ c.weak }}/{{ c.students }} weak</span>{% endfor %}</p>{% endif %}
+  {% if gaps %}<canvas id="gapChart" height="110"></canvas>{% else %}<p class="muted mb-0">No quiz data yet.</p>{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script nonce="{{ csp_nonce }}">
+  var names = {{ gaps|map(attribute='topic')|list|tojson }}, acc = {{ gaps|map(attribute='accuracy')|list|tojson }};
+  var el = document.getElementById('gapChart');
+  if (el && names.length) new Chart(el, { type: 'bar',
+    data: { labels: names, datasets: [{ label: 'Class accuracy %', data: acc,
+      backgroundColor: acc.map(function (a) { return a < 50 ? '#dc2626' : a >= 80 ? '#16a34a' : '#f59e0b'; }), borderRadius: 6 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100 } } } });
+</script>
+{% endblock %}

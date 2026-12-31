@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ road.goal }} roadmap{% endblock %}
+{% block content %}
+<div class="card-x mb-3" style="height:auto">
+  <div class="d-flex justify-content-between flex-wrap gap-2">
+    <div><h4 class="fw-bold mb-1">{{ road.goal }} roadmap <span class="tag">{{ 'AI-written' if road.source == 'ai' else 'Expert roadmap' }}</span></h4>
+      <p class="muted mb-2">{{ road.summary }}</p></div>
+    <a class="btn btn-outline-secondary align-self-start" href="{{ url_for('growth.roadmap_home') }}">All roadmaps</a>
+  </div>
+  <div class="d-flex justify-content-between small"><span>{{ done }} of {{ total }} stages done</span><span>About {{ weeks_left }} weeks left at a part-time pace</span></div>
+  <div class="bar-track mt-1"><div class="bar-fill" style="background:var(--brand);width:{{ (done * 100 // total) if total else 0 }}%"></div></div>
+  {% if current %}<div class="why mt-3"><i class="bi bi-signpost-2"></i> <b>Start here:</b> Stage {{ current.pos }}, {{ current.title }}. Take a quiz on its topics, study, then mark the stage done.</div>
+  {% elif done == total %}<div class="alert-x alert-success mt-3 mb-0"><i class="bi bi-trophy-fill fs-5"></i><div><strong>Roadmap complete.</strong> Great work!</div></div>{% endif %}
+</div>
+
+{% for s in stages %}
+<div class="card-x stage {{ s.state }} mb-3" id="stage-{{ s.id }}" style="height:auto">
+  <div class="d-flex gap-3">
+    <div class="stage-no">{% if s.done %}✓{% else %}{{ s.pos }}{% endif %}</div>
+    <div class="flex-fill">
+      <div class="d-flex justify-content-between flex-wrap gap-2">
+        <h5 class="fw-bold mb-0">{{ s.title }}</h5>
+        <span class="pill">{{ s.weeks }} week{{ '' if s.weeks == 1 else 's' }}</span>
+      </div>
+      <p class="muted mb-2">{{ s.why }}</p>
+      {% if s.prerequisites %}<div class="tiny mb-2"><b>Finish first:</b> {{ s.prerequisites|join(', ') }}
+        {% if s.waiting_for %}<span class="status s-average" style="margin:0 0 0 6px">waiting for: {{ s.waiting_for|join(', ') }}</span>{% endif %}</div>{% endif %}
+      <div class="fw-semibold small mb-1">What to learn</div>
+      {% for t in s.topics %}
+        <div class="topic-row"><span class="flex-fill">{{ t.name }}</span>
+          {% if t.accuracy is not none %}<span class="status s-{{ 'strong' if t.accuracy >= 70 else 'average' if t.accuracy >= 50 else 'weak' }}" style="margin:0">{{ t.accuracy }}%</span>{% endif %}
+          <form method="post" action="{{ url_for('quiz_start') }}">{{ csrf_field() }}<input type="hidden" name="topic" value="{{ t.name }}"><button class="btn-soft">Quiz</button></form>
+          <a class="btn-soft" href="{{ url_for('features.chat', q='Teach me ' ~ t.name ~ ' from the basics with a simple example') }}">Ask the tutor</a>
+        </div>
+      {% endfor %}
+      <div class="d-flex gap-2 flex-wrap mt-3">
+        <a class="btn-soft" href="{{ url_for('features.plan', t=s.topics|map(attribute='name')|list) }}">Add to study plan</a>
+        <form method="post" action="{{ url_for('growth.roadmap_toggle', rid=road.id, sid=s.id) }}">{{ csrf_field() }}
+          <button class="btn-soft">{{ 'Mark as not done' if s.done else 'Mark stage as done' }}</button></form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

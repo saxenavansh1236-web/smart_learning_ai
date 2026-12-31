@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Result{% endblock %}
+{% block content %}
+{% set pct = (qs.score * 100 / qs.total)|round|int if qs.total else 0 %}
+<div class="card-x mb-4 text-center">
+  <div class="muted">{{ qs.topic }}</div>
+  <div class="d-flex justify-content-center my-3">
+    <div class="ring" style="--pct:{{ pct }};--c:{{ '#16a34a' if pct >= 70 else '#f59e0b' if pct >= 50 else '#dc2626' }};width:130px;height:130px"><span style="font-size:1.7rem">{{ qs.score }}/{{ qs.total }}</span></div>
+  </div>
+  <h4 class="fw-bold">{{ pct }}% · {% if pct >= 80 %}Excellent work!{% elif pct >= 50 %}Good effort, keep practising.{% else %}Let's fix the weak spots.{% endif %}</h4>
+  <p class="muted">Average time per question: {{ avg_time }} s</p>
+  {% if qs.topic and (qs.topic.startswith('Practice') or qs.topic == 'Spaced Revision') %}
+    <p class="tiny muted">This was a practice session. It helps you learn, but it does not count as a quiz in your average score or prediction.</p>
+  {% endif %}
+  <div class="d-flex justify-content-center gap-2 flex-wrap">
+    {% if qs.topic and not qs.topic.startswith('Practice') and qs.topic != 'Spaced Revision' %}
+    <form method="post" action="{{ url_for('quiz_start') }}">{{ csrf_field() }}<input type="hidden" name="topic" value="{{ qs.topic }}">
+      <button class="btn btn-brand">Try again</button></form>{% endif %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('dashboard') }}">Dashboard</a>
+  </div>
+</div>
+
+<h5 class="mb-3 fw-bold">Answer review</h5>
+{% for r in review %}
+<div class="card-x review {{ 'ok' if r.is_correct else 'no' }} mb-3">
+  <div class="d-flex justify-content-between gap-2">
+    <strong>Q{{ loop.index }}. {{ r.question }}</strong>
+    <span><span class="tag">{{ r.concept }}</span> <span class="tag">{{ r.difficulty }}</span></span>
+  </div>
+  {% if r.is_correct %}
+    <p class="mb-0 mt-2 text-success"><i class="bi bi-check-circle-fill"></i> Correct: {{ r.correct_letter }}. {{ r.correct_text }}</p>
+  {% else %}
+    <p class="mb-1 mt-2 text-danger"><i class="bi bi-x-circle-fill"></i> Your answer: {{ r.your_letter }}. {{ r.your_text }}</p>
+    <p class="mb-1 text-success"><b><i class="bi bi-check-circle-fill"></i> Correct answer: {{ r.correct_letter }}. {{ r.correct_text }}</b></p>
+    {% if r.explanation %}<p class="mb-2 small muted">💡 {{ r.explanation }}</p>{% endif %}
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="btn-soft" href="{{ url_for('features.chat', q=r.question) }}">🤖 Ask the tutor</a>
+      <form method="post" action="{{ url_for('features.concept_practice') }}">{{ csrf_field() }}
+        <input type="hidden" name="topic" value="{{ r.topic }}"><input type="hidden" name="concept" value="{{ r.concept }}">
+        <button class="btn-soft">Practise {{ r.concept }}</button></form>
+    </div>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

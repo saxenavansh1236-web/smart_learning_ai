@@ -1,0 +1,38 @@
+<script nonce="{{ csp_nonce }}">
+(function () {
+  var forms = document.querySelectorAll('form[action$="/quiz/start"]');
+  var content = document.querySelector('.content');
+  if (!forms.length || !content) return;
+
+  var box = document.createElement('div');
+  box.className = 'd-flex align-items-center gap-2 mb-3';
+  var label = document.createElement('label');
+  label.className = 'fw-bold small';
+  label.htmlFor = 'quizLength';
+  label.textContent = 'Questions per quiz';
+  var select = document.createElement('select');
+  select.id = 'quizLength';
+  select.className = 'form-select w-auto';
+  {{ quiz_lengths|list|tojson }}.forEach(function (n) { select.add(new Option(n, n)); });
+  try { select.value = localStorage.getItem('quizLength') || '10'; } catch (e) {}
+  if (!select.value) select.value = '10';
+  select.addEventListener('change', function () {
+    try { localStorage.setItem('quizLength', select.value); } catch (e) {}
+  });
+  box.append(label, select);
+  content.prepend(box);
+
+  forms.forEach(function (form) {
+    form.addEventListener('submit', function () {
+      var input = form.querySelector('input[name="length"]');
+      if (!input) {
+        input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'length';
+        form.appendChild(input);
+      }
+      input.value = select.value;
+    });
+  });
+})();
+</script>

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Quiz{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-8">
+  <div class="card-x">
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+      <span class="pill">Question {{ number }} of {{ total }}</span>
+      <span>
+        <span class="pill">{{ topic }}</span>
+        <span class="pill" style="background:{{ '#dcfce7' if q.difficulty == 'easy' else '#fef3c7' if q.difficulty == 'medium' else '#fee2e2' }};color:#1f2937">{{ q.difficulty|capitalize }}</span>
+      </span>
+    </div>
+    <div class="bar-track mb-3" style="height:8px"><div class="bar-fill" style="background:var(--brand);width:{{ (number - 1) * 100 // total }}%"></div></div>
+    <h4 class="mb-3 fw-bold">{{ q.question }}</h4>
+    {% if reason %}<div class="why mb-3"><i class="bi bi-lightbulb"></i> Why this question: {{ reason }}.</div>{% endif %}
+    <form method="post">{{ csrf_field() }}
+      {% for letter, text in [('A', q.option_a), ('B', q.option_b), ('C', q.option_c), ('D', q.option_d)] %}
+        <label class="opt"><input type="radio" name="answer" value="{{ letter }}" required><span class="letter">{{ letter }}</span><span>{{ text }}</span></label>
+      {% endfor %}
+      <div class="d-flex justify-content-between align-items-center mt-3">
+        {% if not fixed %}<span class="muted small">Estimated level: <b>{{ level }}</b></span>{% else %}<span></span>{% endif %}
+        <button class="btn btn-brand">{% if number == total %}Finish{% else %}Next{% endif %} <i class="bi bi-arrow-right"></i></button>
+      </div>
+    </form>
+  </div>
+</div></div>
+{% endblock %}

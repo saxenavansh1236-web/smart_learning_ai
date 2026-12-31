@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Interview Report · {{ iv.role }}{% endblock %}
+{% block content %}
+{% set sc = (iv.overall_score or 0)|round|int %}
+{% set color = '#16a34a' if sc >= 78 else '#f59e0b' if sc >= 62 else '#dc2626' %}
+{% set voice = r.turns|selectattr('answer_mode', 'equalto', 'voice')|selectattr('wpm')|map(attribute='wpm')|list %}
+
+<div class="card-x mb-3" style="height:auto">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div class="d-flex align-items-center gap-3">
+      <div class="ring" style="--pct:{{ sc }};--c:{{ color }};width:116px;height:116px"><span style="font-size:1.5rem">{{ sc }}%</span></div>
+      <div>
+        <div class="muted tiny text-uppercase fw-bold">{{ type_labels.get(iv.interview_type, iv.interview_type) }} · {{ diff_labels.get(iv.difficulty, iv.difficulty) }}</div>
+        <h4 class="fw-bold mb-1">{{ iv.role }}</h4>
+        <span class="status {{ 's-strong' if sc >= 78 else 's-average' if sc >= 62 else 's-weak' }}" style="margin:0;font-size:.8rem">{{ iv.verdict or 'In progress' }}</span>
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap no-print">
+      <a class="btn btn-outline-secondary" href="{{ url_for('mock_interview.report_pdf', iid=iv.id) }}"><i class="bi bi-download"></i> Download PDF</a>
+      <a class="btn btn-brand" href="{{ url_for('mock_interview.home') }}"><i class="bi bi-plus-lg"></i> New mock interview</a>
+    </div>
+  </div>
+  {% if iv.summary %}<p class="muted mt-3 mb-0">{{ iv.summary }}</p>{% endif %}
+</div>
+
+<div class="row g-3 mb-3">
+  {% for icon, tone, value, label in [
+      ('chat-square-text', 'ic-blue', r.answered_count, 'Answered (' ~ r.followups_count ~ ' follow-up)'),
+      ('speedometer2', 'ic-green', (voice|sum / voice|length)|round|int if voice else '—', 'Average WPM (voice only)'),
+      ('exclamation-circle', 'ic-amber', r.total_fillers, 'Total filler words'),
+      ('text-paragraph', 'ic-red', r.total_words, 'Words spoken / typed')] %}
+    <div class="col-6 col-lg-3"><div class="card-x kpi"><div class="kpi-icon {{ tone }}"><i class="bi bi-{{ icon }}"></i></div>
+      <div><div class="kpi-num">{{ value }}</div><div class="kpi-label">{{ label }}</div></div></div></div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7"><div class="card-x" style="height:auto">
+    <div class="card-title-x"><i class="bi bi-bullseye"></i> Skill gap analysis</div>
+    {% for label, pct in r.skills %}
+      <div class="concept">
+        <div class="d-flex justify-content-between small"><b>{{ label }}</b><span>{{ pct ~ '%' if pct is not none else 'Not enough data' }}</span></div>
+        {% if pct is not none %}
+          <div class="bar-track"><div class="bar-fill {{ 'b-strong' if pct >= 75 else 'b-average' if pct >= 60 else 'b-weak' }}" style="width:{{ pct }}%"></div></div>
+          {% if pct < 75 %}<div class="tiny muted">Needs improvement</div>{% endif %}
+        {% endif %}
+      </div>
+    {% endfor %}
+    <div class="concept">
+      <label class="small fw-bold" for="conf">Your confidence (self-rating): <span id="confVal">not rated</span></label>
+      <input type="range" class="form-range" id="conf" min="0" max="100" step="5" value="50">
+    </div>
+  </div></div>
+  <div class="col-lg-5"><div class="card-x" style="height:auto">
+    <div class="card-title-x"><i class="bi bi-activity"></i> Fillers and speed by question</div>
+    <canvas id="paceChart" height="220"></canvas>
+  </div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="card-x" style="height:auto">
+      <div class="card-title-x"><i class="bi bi-bar-chart-fill"></i> Rubric breakdown (out of 10)</div>
+      <canvas id="rubricChart" height="200"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card-x" style="height:auto">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="fw-bold text-success small mb-2"><i class="bi bi-hand-thumbs-up-fill me-1"></i> Top strengths</div>
+          {% for s in r.strengths %}<div class="small mb-2">• {{ s }}</div>
+          {% else %}<div class="tiny muted">Complete more answers to identify strengths.</div>{% endfor %}
+        </div>
+        <div class="col-md-6">
+          <div class="fw-bold text-danger small mb-2"><i class="bi bi-bullseye me-1"></i> Focus before real HR round</div>
+          {% for imp in r.improvements %}<div class="small mb-2">• {{ imp }}</div>
+          {% else %}<div class="tiny muted">No major issues flagged.</div>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h5 class="fw-bold mt-4 mb-3">Turn-by-turn evaluation</h5>
+<div class="d-flex flex-wrap gap-2 mb-3 no-print">
+  {% for t in r.turns if t.answered_at %}<a class="btn-soft" href="#q{{ t.id }}">Q{{ t.pos }}</a>{% endfor %}
+</div>
+{% for t in r.turns if t.answered_at %}
+  <div class="card-x mb-3" id="q{{ t.id }}" style="height:auto;scroll-margin-top:80px;border-left:5px solid {{ '#16a34a' if (t.score_overall or 0) >= 75 else '#f59e0b' if (t.score_overall or 0) >= 55 else '#dc2626' }}">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+      <div>
+        <span class="tag">{{ 'Adaptive Follow-up' if t.is_followup else t.category }}</span>
+        <span class="tag">{{ t.answer_mode|capitalize }}</span>
+        <span class="tiny muted ms-1">{{ t.word_count }} words · {{ t.filler_count }} fillers{% if t.answer_mode == 'voice' and t.wpm %} · {{ t.wpm }} WPM{% endif %}</span>
+      </div>
+      <span class="pill">{{ (t.score_overall or 0)|round|int }}% (C: {{ t.score_content }} · Comm: {{ t.score_comm }} · Cl: {{ t.score_clarity }})</span>
+    </div>
+    <div class="fw-bold mb-2">Q{{ t.pos }}. {{ t.question }}</div>
+    <div class="row g-2 mb-2"><div class="col-md-6"><div class="p-2 rounded-3 h-100 small" style="background:var(--bg);border:1px solid var(--line)">
+      <div class="tiny fw-bold muted text-uppercase mb-1">Your answer</div>
+      <div style="white-space:pre-line">{{ t.answer }}</div>
+    </div></div>
+    <div class="col-md-6"><div class="why h-100"><b>Improved answer:</b> {{ t.better_answer or 'Not available' }}</div></div></div>
+    <div class="small mb-2"><b>Feedback:</b> {{ t.feedback }}</div>
+    {% if t.improvements %}<div class="small muted mb-2"><b>How to improve:</b> {{ t.improvements }}</div>{% endif %}
+  </div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script nonce="{{ csp_nonce }}">
+  var slider = document.getElementById('conf'), out = document.getElementById('confVal'), key = 'confidence-{{ iv.id }}';
+  try { var saved = localStorage.getItem(key); if (saved) { slider.value = saved; out.textContent = saved + '%'; } } catch (e) {}
+  slider.addEventListener('input', function () {
+    out.textContent = slider.value + '%';
+    try { localStorage.setItem(key, slider.value); } catch (e) {}
+  });
+  var turns = [{% for t in r.turns if t.answered_at %}{q: 'Q{{ t.pos }}', f: {{ t.filler_count or 0 }}, w: {{ t.wpm if t.answer_mode == 'voice' and t.wpm else 'null' }}}{{ ',' if not loop.last }}{% endfor %}];
+  new Chart(document.getElementById('paceChart'), {
+    data: {
+      labels: turns.map(function (t) { return t.q; }),
+      datasets: [
+        { type: 'bar', label: 'Filler words', data: turns.map(function (t) { return t.f; }), backgroundColor: '#f59e0b', yAxisID: 'y' },
+        { type: 'line', label: 'WPM (voice)', data: turns.map(function (t) { return t.w; }), borderColor: '#6366f1', yAxisID: 'w' }
+      ]
+    },
+    options: { scales: { y: { beginAtZero: true }, w: { beginAtZero: true, position: 'right', grid: { display: false } } } }
+  });
+  var el = document.getElementById('rubricChart');
+  if (el) new Chart(el, {
+    type: 'bar',
+    data: {
+      labels: ['Content / Depth', 'Communication', 'Clarity'],
+      datasets: [{ data: [{{ r.avg_content }}, {{ r.avg_comm }}, {{ r.avg_clarity }}],
+                   backgroundColor: ['#6366f1', '#10b981', '#f59e0b'], borderRadius: 8 }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 10 } } }
+  });
+</script>
+{% endblock %}

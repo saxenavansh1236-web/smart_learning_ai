@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}AI Tutor{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card-x">
+      <div class="card-title-x"><i class="bi bi-robot"></i> Your tutor
+        <span class="ms-auto muted tiny">Knows your level, weak concepts and recent mistakes. 🎤 speak · 🔊 listen (Chrome/Edge)</span></div>
+      <div class="chat-box mb-3" id="box">
+        {% if not messages %}<p class="muted mb-0">No messages yet. Ask a question, or tap a suggestion on the right.</p>{% endif %}
+        {% for m in messages %}
+          <div class="mb-3 {{ 'text-end' if m.role == 'user' else '' }}">
+            <span class="bubble {{ 'me' if m.role == 'user' else 'bot' }}">{{ m.content }}</span>
+            {% if m.role != 'user' %}<div><button type="button" class="btn btn-link btn-sm p-0 speak-btn" data-text="{{ m.content }}">🔊 Listen</button></div>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <form method="post" id="chatForm">{{ csrf_field() }}
+        <div class="row g-2">
+          <div class="col-md-8"><textarea class="form-control" id="msg" name="message" rows="2" maxlength="500" required
+            placeholder="e.g. Explain SQL JOIN with a simple example">{{ prefill }}</textarea></div>
+          <div class="col-md-4">
+            <select class="form-select mb-2" name="language" id="lang">{% for l in languages %}<option {{ 'selected' if l == lang }}>{{ l }}</option>{% endfor %}</select>
+            <div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary" id="micBtn" title="Speak your question">🎤</button>
+              <button class="btn btn-brand flex-fill" id="sendBtn">Ask tutor</button></div>
+          </div>
+        </div>
+      </form>
+      <form method="post" action="{{ url_for('features.chat_clear') }}" class="mt-2">{{ csrf_field() }}
+        <button class="btn btn-sm btn-outline-secondary">Clear chat</button></form>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-x mb-3">
+      <div class="card-title-x"><i class="bi bi-lightbulb"></i> Tutor suggestions</div>
+      {% if tips %}
+        <p class="muted small">These are the concepts you missed. Learn them with a simple example first, then practise.</p>
+        {% for t in tips %}
+          <div class="concept">
+            <div class="fw-semibold">{{ t.concept }} <span class="tag">{{ t.wrong }} wrong</span></div>
+            <div class="muted tiny mb-2">{{ t.accuracy|round|int }}% accuracy{% if t.explained %} · explained {{ t.explained }}×{% endif %}</div>
+            <div class="d-flex gap-2 flex-wrap">
+              <a class="btn-soft" href="{{ url_for('features.chat', q='Teach me ' ~ t.concept ~ ' with a simple example') }}">Teach me first</a>
+              <form method="post" action="{{ url_for('features.concept_practice') }}">{{ csrf_field() }}
+                <input type="hidden" name="topic" value="{{ t.topic }}"><input type="hidden" name="concept" value="{{ t.concept }}">
+                <button class="btn-soft">Practise</button></form>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}<p class="muted mb-0">No mistakes yet. Take a quiz and the tutor will notice your weak spots.</p>{% endif %}
+    </div>
+    <div class="card-x">
+      <div class="card-title-x"><i class="bi bi-magic"></i> Practice from my mistakes</div>
+      <p class="muted small">The tutor builds a practice quiz around the concept you struggle with most (AI adds new questions if available).</p>
+      <form method="post" action="{{ url_for('features.tutor_practice') }}">{{ csrf_field() }}<button class="btn btn-brand w-100">Generate practice</button></form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+  var CODES = {"English":"en-IN","Hindi":"hi-IN","Hinglish":"en-IN","Tamil":"ta-IN","Bengali":"bn-IN","Marathi":"mr-IN","Spanish":"es-ES","French":"fr-FR"};
+  function code() { return CODES[document.getElementById('lang').value] || 'en-IN'; }
+  var box = document.getElementById('box'); box.scrollTop = box.scrollHeight;
+  document.getElementById('chatForm').addEventListener('submit', function () {
+    var s = document.getElementById('sendBtn'); s.disabled = true; s.innerHTML = 'Thinking...';
+  });
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = document.getElementById('micBtn');
+  if (!SR) { mic.disabled = true; mic.title = 'Voice input needs Chrome or Edge'; }
+  else mic.addEventListener('click', function () {
+    var r = new SR(); r.lang = code();
+    r.onresult = function (e) { document.getElementById('msg').value = e.results[0][0].transcript; };
+    r.start();
+  });
+  document.querySelectorAll('.speak-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!window.speechSynthesis) return;
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(b.dataset.text); u.lang = code(); speechSynthesis.speak(u);
+    });
+  });
+</script>
+{% endblock %}

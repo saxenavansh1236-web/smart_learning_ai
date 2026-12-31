@@ -1,0 +1,570 @@
+{% extends "base.html" %}
+{% block title %}Concept Map{% endblock %}
+
+{% block head %}
+<style>
+{% raw %}
+.cg-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+.cg-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.cg-tab{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:99px;padding:6px 14px;font-size:.82rem;font-weight:700;cursor:pointer;transition:.15s}
+.cg-tab:hover{color:var(--ink);border-color:rgba(99,102,241,.5)}
+.cg-tab.active{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(79,70,229,.35)}
+
+.cg-legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cg-litem{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:.75rem;font-weight:700;border:1px solid var(--line);background:var(--card)}
+.cg-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.cg-dot.mastered{background:#22c55e}
+.cg-dot.learning{background:#f59e0b}
+.cg-dot.weak{background:#ef4444}
+.cg-dot.ready{background:#6366f1}
+.cg-dot.locked{background:#64748b}
+
+.cg-canvas-card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);overflow:hidden;position:relative}
+[data-bs-theme="dark"] .cg-canvas-card{
+  background:radial-gradient(circle at 18% 0%,rgba(99,102,241,.14),transparent 46%),
+             radial-gradient(circle at 86% 100%,rgba(168,85,247,.11),transparent 46%),
+             var(--card);
+}
+.cg-scroll{overflow-x:auto;overflow-y:auto;padding:12px 14px 18px;max-height:660px}
+.cg-svg{display:block;min-width:100%;user-select:none}
+.cg-lane-bg{fill:rgba(148,163,184,.05);stroke:var(--line);stroke-width:1}
+.cg-lane-label{font-size:12px;font-weight:800;fill:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.cg-depth-lbl{font-size:10px;font-weight:700;fill:var(--muted);opacity:.72;text-transform:uppercase;letter-spacing:.06em}
+
+.cg-edge{fill:none;stroke-width:2.2;transition:opacity .18s,stroke-width .18s,stroke .18s}
+.cg-edge.locked{stroke:#64748b;stroke-dasharray:5 5;opacity:.42}
+.cg-edge.ready{stroke:#6366f1;opacity:.68}
+.cg-edge.learning{stroke:#f59e0b;opacity:.75}
+.cg-edge.weak{stroke:#ef4444;opacity:.82}
+.cg-edge.mastered{stroke:#22c55e;opacity:.85}
+.cg-edge.cross{stroke-dasharray:7 4}
+.cg-edge.dim{opacity:.1 !important}
+.cg-edge.hl-up{stroke:#f59e0b !important;stroke-width:3.2 !important;opacity:1 !important;stroke-dasharray:none !important}
+.cg-edge.hl-down{stroke:#38bdf8 !important;stroke-width:3.2 !important;opacity:1 !important;stroke-dasharray:none !important}
+
+.cg-node{cursor:pointer;transition:opacity .18s,transform .18s}
+.cg-node rect.cg-box{stroke-width:1.8;transition:filter .18s,stroke-width .18s}
+.cg-node.mastered rect.cg-box{fill:rgba(22,163,74,.14);stroke:#22c55e}
+.cg-node.learning rect.cg-box{fill:rgba(245,158,11,.15);stroke:#f59e0b}
+.cg-node.weak rect.cg-box{fill:rgba(239,68,68,.16);stroke:#ef4444}
+.cg-node.ready rect.cg-box{fill:rgba(99,102,241,.16);stroke:#6366f1}
+.cg-node.locked rect.cg-box{fill:rgba(100,116,139,.11);stroke:#64748b}
+[data-bs-theme="dark"] .cg-node.mastered rect.cg-box{fill:#10291e;stroke:#4ade80}
+[data-bs-theme="dark"] .cg-node.learning rect.cg-box{fill:#2d220d;stroke:#fbbf24}
+[data-bs-theme="dark"] .cg-node.weak rect.cg-box{fill:#2e1417;stroke:#f87171}
+[data-bs-theme="dark"] .cg-node.ready rect.cg-box{fill:#1d2248;stroke:#818cf8}
+[data-bs-theme="dark"] .cg-node.locked rect.cg-box{fill:#151c30;stroke:#475569}
+
+.cg-node:hover rect.cg-box{stroke-width:2.8;filter:drop-shadow(0 6px 14px rgba(99,102,241,.35))}
+.cg-node.selected rect.cg-box{stroke:#fff !important;stroke-width:2.8 !important;filter:drop-shadow(0 0 12px rgba(129,140,248,.65))}
+.cg-node.hl-up rect.cg-box{stroke:#fbbf24 !important;stroke-width:2.6 !important}
+.cg-node.hl-down rect.cg-box{stroke:#38bdf8 !important;stroke-width:2.6 !important}
+.cg-node.dim{opacity:.22}
+
+.cg-title{font-size:12.5px;font-weight:700;fill:var(--ink)}
+.cg-sub{font-size:10.5px;fill:var(--muted)}
+
+.cg-inspector{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow)}
+.cg-chip-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:3px 11px;font-size:.76rem;font-weight:600;cursor:pointer;transition:.15s}
+.cg-chip-btn:hover{border-color:var(--brand);background:rgba(99,102,241,.12)}
+.cg-chip-btn.up{border-color:rgba(245,158,11,.45)}
+.cg-chip-btn.down{border-color:rgba(56,189,248,.45)}
+{% endraw %}
+</style>
+{% endblock %}
+
+{% block content %}
+<p class="muted mb-3">
+  Click or hover any concept to highlight its <b>prerequisite chain</b> (what you need first) and what it <b>unlocks</b> next.
+  A concept is <b>mastered</b> with 2+ attempts and 70%+ accuracy.
+  <a href="{{ url_for('features.path') }}">Back to Learning Path</a>
+</p>
+
+{% if ready %}
+<div class="card-x mb-3" style="height:auto">
+  <div class="card-title-x mb-2"><i class="bi bi-signpost-2"></i> Ready to start now (prerequisites met)</div>
+  <div class="d-flex flex-wrap gap-2">
+    {% for n in ready %}
+      <form method="post" action="{{ url_for('features.concept_practice') }}" class="d-inline">
+        {{ csrf_field() }}
+        <input type="hidden" name="topic" value="{{ n.topic }}">
+        <input type="hidden" name="concept" value="{{ n.concept }}">
+        <button class="btn-soft"><i class="bi bi-play-fill"></i> {{ n.concept }} <span class="tiny opacity-75">({{ n.topic }})</span></button>
+      </form>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="cg-toolbar">
+  <div class="cg-tabs" id="topicTabs" role="tablist" aria-label="Filter concept map by topic">
+    <button type="button" class="cg-tab active" data-topic="ALL">All Connected ({{ nodes|length }})</button>
+    {% for t in levels.keys() %}
+      <button type="button" class="cg-tab" data-topic="{{ t }}">{{ t }}</button>
+    {% endfor %}
+  </div>
+  <div class="cg-legend">
+    <span class="cg-litem"><i class="cg-dot mastered"></i> Mastered {{ counts.mastered }}</span>
+    <span class="cg-litem"><i class="cg-dot learning"></i> Learning {{ counts.learning }}</span>
+    <span class="cg-litem"><i class="cg-dot weak"></i> Weak {{ counts.weak }}</span>
+    <span class="cg-litem"><i class="cg-dot ready"></i> Ready {{ counts.ready }}</span>
+    <span class="cg-litem"><i class="cg-dot locked"></i> Locked {{ counts.locked }}</span>
+  </div>
+</div>
+
+<div class="cg-canvas-card mb-3">
+  <div class="px-3 pt-2 d-flex justify-content-between align-items-center flex-wrap gap-2 tiny muted">
+    <span><i class="bi bi-arrow-right-circle me-1"></i> Arrows flow from <b>foundation → advanced</b>. Dashed lines indicate locked or cross-topic links.</span>
+    <span id="cgHint">Hover or click any node to trace connections</span>
+  </div>
+  <div class="cg-scroll" id="cgScroll">
+    <svg id="cgSvg" class="cg-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Connected concept prerequisite graph"></svg>
+  </div>
+</div>
+
+<!-- Selected concept inspector -->
+<div class="cg-inspector" id="cgInspector">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+    <div class="flex-grow-1" style="min-width:240px">
+      <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+        <h5 class="fw-bold mb-0" id="insTitle">Select a concept node</h5>
+        <span class="tag" id="insTopic">—</span>
+        <span class="status s-new" id="insState" style="margin:0">—</span>
+      </div>
+      <div class="small muted mb-2" id="insStats">Click any concept in the graph above to inspect accuracy, prerequisites, and unlocked concepts.</div>
+      <div class="d-flex flex-wrap gap-3 small">
+        <div>
+          <span class="tiny fw-bold text-uppercase muted me-1">Needs first:</span>
+          <span id="insNeeds" class="d-inline-flex flex-wrap gap-1">—</span>
+        </div>
+        <div>
+          <span class="tiny fw-bold text-uppercase muted me-1">Unlocks:</span>
+          <span id="insUnlocks" class="d-inline-flex flex-wrap gap-1">—</span>
+        </div>
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap align-self-center" id="insActions">
+      <form method="post" action="{{ url_for('features.concept_practice') }}" id="insPracticeForm" class="d-none">
+        {{ csrf_field() }}
+        <input type="hidden" name="topic" id="insFormTopic" value="">
+        <input type="hidden" name="concept" id="insFormConcept" value="">
+        <button class="btn btn-brand"><i class="bi bi-play-fill"></i> Practise concept</button>
+      </form>
+      <a class="btn btn-outline-secondary d-none" id="insTutorBtn" href="#"><i class="bi bi-robot"></i> Ask AI Tutor</a>
+    </div>
+  </div>
+</div>
+
+<p class="tiny muted mt-3 mb-0">
+  This connected graph covers the 4 built-in topics (Python Basics, Arrays, Recursion, SQL).
+  For custom AI-generated topics, use <a href="{{ url_for('growth.roadmap_home') }}">My Roadmap</a>.
+</p>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+(function () {
+  var NODES = {{ nodes|tojson }};
+  var TOPIC_ORDER = {{ levels.keys()|list|tojson }};
+  var TUTOR_BASE = {{ url_for('features.chat')|tojson }};
+
+  var byName = {};
+  var children = {};
+  NODES.forEach(function (n) {
+    byName[n.concept] = n;
+    children[n.concept] = [];
+  });
+  NODES.forEach(function (n) {
+    (n.prereqs || []).forEach(function (p) {
+      if (children[p]) children[p].push(n.concept);
+    });
+  });
+
+  var STATE_LABEL = {
+    mastered: 'Mastered',
+    learning: 'Learning',
+    weak: 'Weak',
+    ready: 'Ready to start',
+    locked: 'Locked'
+  };
+  var STATE_STATUS_CLS = {
+    mastered: 's-strong',
+    learning: 's-average',
+    weak: 's-weak',
+    ready: 's-new',
+    locked: 's-new'
+  };
+
+  var svg = document.getElementById('cgSvg');
+  var currentTopic = 'ALL';
+  var selected = null;
+  var nodeEls = {};
+  var edgeList = [];
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, text) {
+    var e = document.createElementNS(SVG_NS, tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function truncate(s, max) {
+    return s.length > max ? s.slice(0, max - 1) + '…' : s;
+  }
+
+  function ancestors(name) {
+    var set = {};
+    var stack = (byName[name] ? byName[name].prereqs : []).slice();
+    while (stack.length) {
+      var cur = stack.pop();
+      if (set[cur] || !byName[cur]) continue;
+      set[cur] = true;
+      (byName[cur].prereqs || []).forEach(function (p) { stack.push(p); });
+    }
+    return set;
+  }
+
+  function descendants(name) {
+    var set = {};
+    var stack = (children[name] || []).slice();
+    while (stack.length) {
+      var cur = stack.pop();
+      if (set[cur] || !byName[cur]) continue;
+      set[cur] = true;
+      (children[cur] || []).forEach(function (c) { stack.push(c); });
+    }
+    return set;
+  }
+
+  function applyHighlight(focusName) {
+    var target = focusName || selected;
+    if (!target || !byName[target]) {
+      Object.keys(nodeEls).forEach(function (k) {
+        nodeEls[k].classList.remove('dim', 'hl-up', 'hl-down', 'selected');
+      });
+      edgeList.forEach(function (e) {
+        e.el.classList.remove('dim', 'hl-up', 'hl-down');
+        e.el.setAttribute('marker-end', e.defaultMarker);
+      });
+      return;
+    }
+    var up = ancestors(target);
+    var down = descendants(target);
+    Object.keys(nodeEls).forEach(function (k) {
+      var g = nodeEls[k];
+      g.classList.remove('dim', 'hl-up', 'hl-down', 'selected');
+      if (k === target) g.classList.add('selected');
+      else if (up[k]) g.classList.add('hl-up');
+      else if (down[k]) g.classList.add('hl-down');
+      else g.classList.add('dim');
+    });
+    edgeList.forEach(function (e) {
+      e.el.classList.remove('dim', 'hl-up', 'hl-down');
+      var isUp = (e.to === target || up[e.to]) && up[e.from];
+      var isDown = (e.from === target || down[e.from]) && down[e.to];
+      if (isUp) {
+        e.el.classList.add('hl-up');
+        e.el.setAttribute('marker-end', 'url(#arr-up)');
+      } else if (isDown) {
+        e.el.classList.add('hl-down');
+        e.el.setAttribute('marker-end', 'url(#arr-down)');
+      } else {
+        e.el.classList.add('dim');
+        e.el.setAttribute('marker-end', e.defaultMarker);
+      }
+    });
+  }
+
+  function updateInspector(name) {
+    var n = byName[name];
+    if (!n) return;
+    selected = name;
+    document.getElementById('insTitle').textContent = n.concept;
+    document.getElementById('insTopic').textContent = n.topic;
+    var st = document.getElementById('insState');
+    st.textContent = STATE_LABEL[n.state] || n.state;
+    st.className = 'status ' + (STATE_STATUS_CLS[n.state] || 's-new');
+    if (n.state === 'ready') {
+      st.style.background = 'rgba(99,102,241,.2)';
+      st.style.color = '#818cf8';
+    } else {
+      st.style.background = '';
+      st.style.color = '';
+    }
+    var stats = document.getElementById('insStats');
+    if (n.accuracy !== null && n.accuracy !== undefined) {
+      stats.textContent = Math.round(n.accuracy) + '% accuracy across ' + n.attempts + ' attempt(s).' +
+        (n.blocking && n.blocking.length ? ' Missing prerequisite(s): ' + n.blocking.join(', ') + '.' : '');
+    } else {
+      stats.textContent = (n.state === 'ready'
+        ? 'All prerequisites are satisfied — you can start practising this concept right now!'
+        : 'Not practised yet. Complete the prerequisite concept(s) first for the smoothest path.');
+    }
+
+    var needsEl = document.getElementById('insNeeds');
+    needsEl.innerHTML = '';
+    if (n.prereqs && n.prereqs.length) {
+      n.prereqs.forEach(function (p) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cg-chip-btn up';
+        b.textContent = p + (byName[p] && byName[p].topic !== n.topic ? ' (' + byName[p].topic + ')' : '');
+        b.addEventListener('click', function () { focusNode(p); });
+        needsEl.appendChild(b);
+      });
+    } else {
+      needsEl.textContent = 'None (starting concept)';
+    }
+
+    var unlocksEl = document.getElementById('insUnlocks');
+    unlocksEl.innerHTML = '';
+    var kids = children[n.concept] || [];
+    if (kids.length) {
+      kids.forEach(function (c) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cg-chip-btn down';
+        b.textContent = c + (byName[c] && byName[c].topic !== n.topic ? ' (' + byName[c].topic + ')' : '');
+        b.addEventListener('click', function () { focusNode(c); });
+        unlocksEl.appendChild(b);
+      });
+    } else {
+      unlocksEl.textContent = 'Final concept in this path';
+    }
+
+    var pf = document.getElementById('insPracticeForm');
+    document.getElementById('insFormTopic').value = n.topic;
+    document.getElementById('insFormConcept').value = n.concept;
+    pf.classList.remove('d-none');
+
+    var tb = document.getElementById('insTutorBtn');
+    tb.href = TUTOR_BASE + '?q=' + encodeURIComponent('Teach me ' + n.concept + ' (' + n.topic + ') with a simple example');
+    tb.classList.remove('d-none');
+
+    applyHighlight(name);
+  }
+
+  function focusNode(name) {
+    var n = byName[name];
+    if (!n) return;
+    if (currentTopic !== 'ALL' && currentTopic !== n.topic) {
+      currentTopic = 'ALL';
+      document.querySelectorAll('.cg-tab').forEach(function (t) {
+        t.classList.toggle('active', t.dataset.topic === 'ALL');
+      });
+      render();
+    }
+    updateInspector(name);
+  }
+
+  function buildDefs() {
+    var defs = el('defs');
+    var markers = [
+      ['arr-mastered', '#22c55e'],
+      ['arr-learning', '#f59e0b'],
+      ['arr-weak', '#ef4444'],
+      ['arr-ready', '#6366f1'],
+      ['arr-locked', '#64748b'],
+      ['arr-up', '#fbbf24'],
+      ['arr-down', '#38bdf8']
+    ];
+    markers.forEach(function (pair) {
+      var m = el('marker', {
+        id: pair[0], viewBox: '0 0 10 10', refX: '8.5', refY: '5',
+        markerWidth: '6.5', markerHeight: '6.5', orient: 'auto-start-reverse'
+      });
+      m.appendChild(el('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: pair[1] }));
+      defs.appendChild(m);
+    });
+    return defs;
+  }
+
+  function render() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    nodeEls = {};
+    edgeList = [];
+    svg.appendChild(buildDefs());
+
+    var activeTopics = currentTopic === 'ALL' ? TOPIC_ORDER : [currentTopic];
+    var visible = NODES.filter(function (n) { return activeTopics.indexOf(n.topic) !== -1; });
+
+    // Compute local depth within the active view so every single topic graph starts cleanly at col 0
+    var maxDepth = 0;
+    visible.forEach(function (n) { if (n.depth > maxDepth) maxDepth = n.depth; });
+
+    var NODE_W = currentTopic === 'ALL' ? 156 : 176;
+    var NODE_H = 54;
+    var COL_GAP = currentTopic === 'ALL' ? 56 : 74;
+    var ROW_GAP = 16;
+    var LANE_PAD_X = 24;
+    var LANE_PAD_Y = 26;
+    var LANE_GAP = 22;
+    var LEFT_LABEL_W = currentTopic === 'ALL' ? 132 : 20;
+    var HEADER_H = 26;
+
+    // Position nodes grouped into horizontal swimlanes by topic, columns by depth
+    var pos = {};
+    var laneInfo = [];
+    var curY = HEADER_H + 8;
+    var viewCols = 0;
+
+    activeTopics.forEach(function (topic) {
+      var tNodes = visible.filter(function (n) { return n.topic === topic; });
+      // Compute compact column per topic when viewing a single topic
+      var minD = Math.min.apply(null, tNodes.map(function (n) { return n.depth; }));
+      var cols = {};
+      tNodes.forEach(function (n) {
+        var col = currentTopic === 'ALL' ? n.depth : (n.depth - minD);
+        if (!cols[col]) cols[col] = [];
+        cols[col].push(n);
+        if (col + 1 > viewCols) viewCols = col + 1;
+      });
+      var maxRows = 1;
+      Object.keys(cols).forEach(function (c) {
+        if (cols[c].length > maxRows) maxRows = cols[c].length;
+      });
+      var laneH = maxRows * NODE_H + (maxRows - 1) * ROW_GAP + LANE_PAD_Y * 2;
+
+      Object.keys(cols).forEach(function (cStr) {
+        var c = parseInt(cStr, 10);
+        var arr = cols[cStr];
+        var colTotalH = arr.length * NODE_H + (arr.length - 1) * ROW_GAP;
+        var startY = curY + (laneH - colTotalH) / 2;
+        var x = LEFT_LABEL_W + LANE_PAD_X + c * (NODE_W + COL_GAP);
+        arr.forEach(function (n, idx) {
+          pos[n.concept] = { x: x, y: startY + idx * (NODE_H + ROW_GAP), w: NODE_W, h: NODE_H, col: c };
+        });
+      });
+
+      laneInfo.push({ topic: topic, y: curY, h: laneH });
+      curY += laneH + LANE_GAP;
+    });
+
+    var totalW = LEFT_LABEL_W + LANE_PAD_X * 2 + viewCols * NODE_W + Math.max(0, viewCols - 1) * COL_GAP;
+    var totalH = curY + 4;
+    svg.setAttribute('viewBox', '0 0 ' + totalW + ' ' + totalH);
+    svg.setAttribute('width', totalW);
+    svg.setAttribute('height', totalH);
+
+    // Draw column level headers
+    for (var colIdx = 0; colIdx < viewCols; colIdx++) {
+      var hx = LEFT_LABEL_W + LANE_PAD_X + colIdx * (NODE_W + COL_GAP) + NODE_W / 2;
+      svg.appendChild(el('text', { x: hx, y: 18, 'text-anchor': 'middle', class: 'cg-depth-lbl' },
+        colIdx === 0 ? 'Basics' : 'Level ' + (colIdx + 1)));
+    }
+
+    // Draw topic swimlanes
+    var laneG = el('g');
+    laneInfo.forEach(function (li) {
+      laneG.appendChild(el('rect', {
+        x: 8, y: li.y, width: totalW - 16, height: li.h, rx: 16, class: 'cg-lane-bg'
+      }));
+      if (currentTopic === 'ALL') {
+        laneG.appendChild(el('text', {
+          x: 24, y: li.y + li.h / 2 + 4, class: 'cg-lane-label'
+        }, li.topic));
+      }
+    });
+    svg.appendChild(laneG);
+
+    // Draw curved directed edges FIRST so nodes sit cleanly on top
+    var edgesG = el('g');
+    visible.forEach(function (n) {
+      (n.prereqs || []).forEach(function (pName) {
+        var from = pos[pName];
+        var to = pos[n.concept];
+        if (!from || !to) return;
+        var pNode = byName[pName];
+        var isCross = pNode && pNode.topic !== n.topic;
+        var x1 = from.x + from.w;
+        var y1 = from.y + from.h / 2;
+        var x2 = to.x;
+        var y2 = to.y + to.h / 2;
+        var dx = Math.max(40, Math.abs(x2 - x1) * 0.52);
+        var d;
+        if (x2 >= x1) {
+          d = 'M ' + x1 + ' ' + y1 + ' C ' + (x1 + dx) + ' ' + y1 + ', ' + (x2 - dx) + ' ' + y2 + ', ' + x2 + ' ' + y2;
+        } else {
+          // Gentle detour if edge ever points leftwards
+          var mx = (x1 + x2) / 2;
+          d = 'M ' + x1 + ' ' + y1 + ' Q ' + mx + ' ' + (y1 - 45) + ', ' + x2 + ' ' + y2;
+        }
+        var eState = pNode && pNode.state === 'mastered' ? 'mastered'
+          : pNode && pNode.state === 'weak' ? 'weak'
+          : n.state === 'ready' ? 'ready'
+          : n.state === 'learning' ? 'learning' : 'locked';
+        var marker = 'url(#arr-' + eState + ')';
+        var pathEl = el('path', {
+          d: d,
+          class: 'cg-edge ' + eState + (isCross ? ' cross' : ''),
+          'marker-end': marker
+        });
+        edgesG.appendChild(pathEl);
+        edgeList.push({ from: pName, to: n.concept, el: pathEl, defaultMarker: marker });
+      });
+    });
+    svg.appendChild(edgesG);
+
+    // Draw interactive concept nodes
+    var nodesG = el('g');
+    visible.forEach(function (n) {
+      var p = pos[n.concept];
+      var g = el('g', { class: 'cg-node ' + n.state, transform: 'translate(' + p.x + ',' + p.y + ')' });
+      g.appendChild(el('rect', { width: p.w, height: p.h, rx: 13, class: 'cg-box' }));
+
+      var dotColor = n.state === 'mastered' ? '#22c55e'
+        : n.state === 'learning' ? '#f59e0b'
+        : n.state === 'weak' ? '#ef4444'
+        : n.state === 'ready' ? '#6366f1' : '#64748b';
+      g.appendChild(el('circle', { cx: 14, cy: 20, r: 4.5, fill: dotColor }));
+      g.appendChild(el('text', { x: 25, y: 24, class: 'cg-title' }, truncate(n.concept, currentTopic === 'ALL' ? 16 : 19)));
+
+      var extPrereqs = (n.prereqs || []).filter(function (pr) {
+        return byName[pr] && !pos[pr];
+      });
+      var subText;
+      if (n.accuracy !== null && n.accuracy !== undefined) {
+        subText = Math.round(n.accuracy) + '% · ' + n.attempts + ' try';
+      } else if (extPrereqs.length) {
+        subText = 'needs: ' + truncate(extPrereqs[0], 14);
+      } else {
+        subText = STATE_LABEL[n.state];
+      }
+      g.appendChild(el('text', { x: 25, y: 41, class: 'cg-sub' }, subText));
+
+      var titleTag = el('title', {}, n.concept + ' (' + n.topic + ') — ' + STATE_LABEL[n.state] +
+        (n.prereqs.length ? '\nNeeds: ' + n.prereqs.join(', ') : ''));
+      g.appendChild(titleTag);
+
+      g.addEventListener('mouseenter', function () { applyHighlight(n.concept); });
+      g.addEventListener('mouseleave', function () { applyHighlight(selected); });
+      g.addEventListener('click', function () { updateInspector(n.concept); });
+
+      nodesG.appendChild(g);
+      nodeEls[n.concept] = g;
+    });
+    svg.appendChild(nodesG);
+
+    if (selected && pos[selected]) applyHighlight(selected);
+    else if (selected && !pos[selected]) selected = null;
+  }
+
+  document.getElementById('topicTabs').addEventListener('click', function (e) {
+    var btn = e.target.closest('.cg-tab');
+    if (!btn) return;
+    currentTopic = btn.dataset.topic;
+    document.querySelectorAll('.cg-tab').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    render();
+  });
+
+  render();
+  // Auto-select the first ready or weak concept so the inspector is immediately helpful
+  var initial = NODES.find(function (n) { return n.state === 'weak'; })
+             || NODES.find(function (n) { return n.state === 'ready'; })
+             || NODES[0];
+  if (initial) updateInspector(initial.concept);
+})();
+</script>
+{% endblock %}

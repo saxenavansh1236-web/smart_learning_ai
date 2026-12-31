@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Interview Prep{% endblock %}
+{% block content %}
+<div class="why mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <span><i class="bi bi-camera-video-fill me-1"></i> <b>New: Live On-Cam AI Interview!</b> Practise speaking on webcam with speech-to-text, adaptive follow-ups &amp; HR-readiness reports before your real HR round.</span>
+  <a class="btn btn-sm btn-brand" href="{{ url_for('mock_interview.home') }}">Launch AI Mock Interview →</a>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-x" style="height:auto">
+      <div class="card-title-x"><i class="bi bi-file-earmark-person"></i> Practise interviews from your resume</div>
+      <p class="muted">Upload your resume and the AI writes interview questions about <b>your</b> skills, tools and projects,
+        from <b>easy to advanced</b>. When you answer wrong you get a full explanation and a real-world example.</p>
+      <form method="post" action="{{ url_for('interview.generate') }}" enctype="multipart/form-data" id="resumeForm">{{ csrf_field() }}
+        <label class="form-label fw-semibold">1. Upload your resume <span class="muted fw-normal">(PDF, DOCX or TXT, up to 1 MB)</span></label>
+        <input class="form-control mb-3" type="file" name="resume" accept=".pdf,.docx,.txt">
+        <label class="form-label fw-semibold">or paste the text of your resume</label>
+        <textarea class="form-control mb-3" name="resume_text" rows="6" maxlength="12000" placeholder="Skills: Python, Flask, SQL ...&#10;Projects: ..."></textarea>
+        <label class="form-label fw-semibold">2. Job role you want <span class="muted fw-normal">(optional)</span></label>
+        <input class="form-control mb-3" name="role" maxlength="80" placeholder="e.g. Python Backend Developer">
+        <button class="btn btn-brand" id="resumeBtn"><i class="bi bi-stars"></i> Create my interview questions</button>
+      </form>
+      <div class="why mt-3"><i class="bi bi-shield-lock"></i> <b>Privacy:</b> your resume text is sent to the AI service to write the questions.
+        The file is read in memory and is not saved. Only the skills found and the questions are stored, and you can delete them any time.</div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-x mb-3" style="height:auto">
+      <div class="card-title-x"><i class="bi bi-ladder"></i> How the levels work</div>
+      <div class="d-flex gap-2 flex-wrap mb-2"><span class="pill" style="background:#dcfce7;color:#166534">Easy: fundamentals</span>
+        <span class="pill" style="background:#fef3c7;color:#92400e">Medium: practical use</span>
+        <span class="pill" style="background:#fee2e2;color:#991b1b">Hard: design and debugging</span>
+        <span class="pill" style="background:#ede9fe;color:#5b21b6">Advanced: architecture and scale</span></div>
+      <p class="muted small mb-0">About 12 questions per set, in this order. Wrong answers show a detailed explanation and a real-world example straight away.</p>
+    </div>
+    <div class="card-x" style="height:auto">
+      <div class="card-title-x"><i class="bi bi-collection"></i> My interview sets</div>
+      {% for s in sets %}
+        <div class="concept">
+          <div class="d-flex justify-content-between gap-2"><div class="fw-semibold">{{ s.title }}</div><span class="tiny muted">{{ s.created[:10] }}</span></div>
+          <div class="tiny muted mb-1">{% for k in s.skill_list[:5] %}<span class="tag">{{ k }}</span> {% endfor %}</div>
+          <div class="bar-track mb-1"><div class="bar-fill" style="background:var(--brand);width:{{ (s.answered * 100 // s.total) if s.total else 0 }}%"></div></div>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="tiny muted">{{ s.answered }}/{{ s.total }} answered{% if s.answered %} · {{ s.correct }} correct{% endif %}</span>
+            <span class="d-flex gap-2">
+              <a class="btn-soft" href="{{ url_for('interview.start', set_id=s.id) }}">{{ 'Review' if s.answered == s.total else 'Continue' if s.answered else 'Start' }}</a>
+              <form method="post" action="{{ url_for('interview.delete', set_id=s.id) }}">{{ csrf_field() }}<button class="btn-soft" title="Delete this set">Delete</button></form>
+            </span>
+          </div>
+        </div>
+      {% else %}
+        <p class="muted mb-0">No sets yet. Create your first one from your resume.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+  document.getElementById('resumeForm').addEventListener('submit', function () {
+    var b = document.getElementById('resumeBtn');
+    b.disabled = true;
+    b.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Reading your resume and writing questions... (up to a minute)';
+  });
+</script>
+{% endblock %}

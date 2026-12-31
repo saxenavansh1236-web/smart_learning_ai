@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Topic Map{% endblock %}
+{% block head %}
+<style>
+{% raw %}
+.tm-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:20px;padding:24px;
+  background:radial-gradient(circle at 1px 1px,var(--line) 1px,transparent 0) 0 0/22px 22px,var(--card)}
+.tm-map{position:relative;display:flex;align-items:center;gap:90px;width:max-content;min-width:100%}
+.tm-map svg{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.tm-col{width:230px;position:relative;z-index:1}
+.node{border-width:2px;transition:opacity .2s,transform .2s;border-radius:22px}
+.node:hover{transform:translateY(-4px)}
+.node[data-state="Mastered"]{border-color:#22c55e}
+.node[data-state="Learning"]{border-color:#f59e0b}
+.node[data-state="Weak"]{border-color:#ef4444}
+.node[data-state="Ready"]{border-color:#818cf8;box-shadow:0 0 22px rgba(129,140,248,.55)}
+.tm-link{fill:none;stroke:url(#tmGrad);stroke-width:3;stroke-dasharray:10 6;animation:tmFlow 1s linear infinite;transition:opacity .2s}
+@keyframes tmFlow{to{stroke-dashoffset:-16}}
+@media(prefers-reduced-motion:reduce){.tm-link{animation:none}}
+{% endraw %}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card-x mb-3" style="height:auto">
+  <form method="post" class="d-flex gap-2 flex-wrap">{{ csrf_field() }}
+    <input class="form-control w-auto flex-fill" name="topic" required maxlength="60" placeholder="Any topic, e.g. Operating Systems">
+    <button class="btn btn-brand">Build map</button>
+  </form>
+  {% if topics %}<div class="d-flex gap-2 flex-wrap mt-3">
+    {% for t in topics %}<a class="btn-soft" href="{{ url_for('topic_map.home', topic=t) }}">{{ t }}</a>{% endfor %}
+  </div>{% endif %}
+</div>
+
+{% if columns %}
+<h5 class="fw-bold">{{ topic }}</h5>
+<p class="muted small">Follow the arrows from left to right. Hover a concept to light up its full path. Links are AI-suggested.</p>
+<div class="tm-scroll mb-3"><div class="tm-map" id="map">
+  <svg id="links" aria-hidden="true"><defs>
+    <linearGradient id="tmGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="900" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#c084fc"/></linearGradient>
+    <marker id="tmArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#c084fc"/></marker>
+  </defs></svg>
+  {% for column in columns %}
+    <div class="tm-col">
+      <div class="tiny muted fw-bold mb-2">LEVEL {{ loop.index }}</div>
+      {% for n in column %}
+        <div class="card-x mb-3 node" style="height:auto" data-state="{{ n.state }}" data-name="{{ n.name }}" data-needs="{{ n.needs|tojson|forceescape }}">
+          <div class="fw-bold">{{ n.name }}</div>
+          <span class="status {{ {'Mastered':'s-strong','Learning':'s-average','Weak':'s-weak'}.get(n.state, 's-new') }}" style="margin:0">{{ n.state }}</span>
+          {% if n.needs %}<div class="tiny muted mt-1">Needs: {{ n.needs|join(', ') }}</div>{% endif %}
+          <form method="post" action="{{ url_for('features.concept_practice') }}" class="mt-2">{{ csrf_field() }}
+            <input type="hidden" name="topic" value="{{ topic }}"><input type="hidden" name="concept" value="{{ n.name }}">
+            <button class="btn-soft">Practise</button></form>
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</div></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+(function () {
+  var map = document.getElementById('map');
+  if (!map) return;
+  var svg = document.getElementById('links');
+  var nodes = Array.from(map.querySelectorAll('.node'));
+  var byName = new Map(nodes.map(function (n) { return [n.dataset.name, n]; }));
+  var links = [];
+  nodes.forEach(function (node) {
+    JSON.parse(node.dataset.needs).forEach(function (name) {
+      var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('class', 'tm-link');
+      path.setAttribute('marker-end', 'url(#tmArrow)');
+      svg.appendChild(path);
+      links.push({ from: byName.get(name), to: node, path: path });
+    });
+  });
+
+  function draw() {
+    var base = map.getBoundingClientRect();
+    svg.setAttribute('width', map.scrollWidth);
+    svg.setAttribute('height', map.scrollHeight);
+    document.getElementById('tmGrad').setAttribute('x2', map.scrollWidth);
+    links.forEach(function (l) {
+      var a = l.from.getBoundingClientRect(), b = l.to.getBoundingClientRect();
+      var x1 = a.right - base.left, y1 = a.top + a.height / 2 - base.top;
+      var x2 = b.left - base.left - 2, y2 = b.top + b.height / 2 - base.top;
+      var mid = (x1 + x2) / 2;
+      // the tiny offset keeps the gradient visible on perfectly straight lines
+      l.path.setAttribute('d', 'M' + x1 + ' ' + y1 + ' C' + mid + ' ' + y1 + ' ' + mid + ' ' + y2 + ' ' + x2 + ' ' + (y2 + 0.1));
+    });
+  }
+
+  function walk(name, next, found) {
+    links.forEach(function (l) {
+      var here = next ? l.from : l.to, there = next ? l.to : l.from;
+      if (here.dataset.name === name && !found.has(there)) {
+        found.add(there);
+        walk(there.dataset.name, next, found);
+      }
+    });
+    return found;
+  }
+
+  nodes.forEach(function (node) {
+    node.addEventListener('mouseenter', function () {
+      var before = walk(node.dataset.name, false, new Set([node]));
+      var after = walk(node.dataset.name, true, new Set([node]));
+      nodes.forEach(function (n) { n.style.opacity = before.has(n) || after.has(n) ? 1 : .25; });
+      links.forEach(function (l) {
+        var on = (before.has(l.from) && before.has(l.to)) || (after.has(l.from) && after.has(l.to));
+        l.path.style.opacity = on ? 1 : .1;
+      });
+    });
+    node.addEventListener('mouseleave', function () {
+      nodes.forEach(function (n) { n.style.opacity = 1; });
+      links.forEach(function (l) { l.path.style.opacity = 1; });
+    });
+  });
+
+  draw();
+  window.addEventListener('resize', draw);
+  window.addEventListener('load', draw);
+})();
+</script>
+{% endblock %}

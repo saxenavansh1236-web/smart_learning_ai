@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}AI Mock Interview{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-x" style="height:auto">
+      <div class="card-title-x"><i class="bi bi-camera-video-fill"></i> Start a mock interview</div>
+      <p class="muted">Upload your resume to be asked about your own projects and skills.</p>
+      <form method="post" action="{{ url_for('mock_interview.start') }}" id="mockStartForm" enctype="multipart/form-data">
+        {{ csrf_field() }}
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label fw-semibold">Target job role</label>
+            <input class="form-control" name="role" required minlength="2" maxlength="80" placeholder="e.g. SOC Analyst"></div>
+          <div class="col-md-6"><label class="form-label fw-semibold">Interview round</label>
+            <select class="form-select" name="interview_type">
+              {% for k, lbl in type_labels.items() %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}</select></div>
+          <div class="col-md-6"><label class="form-label fw-semibold">Experience level</label>
+            <select class="form-select" name="difficulty">
+              {% for k, lbl in diff_labels.items() %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}</select></div>
+          <div class="col-md-6"><label class="form-label fw-semibold">Questions (before follow-ups)</label>
+            <select class="form-select" name="num_questions">
+              <option value="3">3 questions</option><option value="5" selected>5 questions</option><option value="6">6 questions</option>
+            </select></div>
+          <div class="col-12"><label class="form-label fw-semibold">Resume <span class="muted fw-normal">(optional · PDF, DOCX or TXT up to 1 MB)</span></label>
+            <input class="form-control" type="file" name="resume" accept=".pdf,.docx,.txt">
+            <textarea class="form-control mt-2" name="resume_text" rows="3" maxlength="20000" placeholder="...or paste your resume text here"></textarea></div>
+          <div class="col-12"><label class="form-label fw-semibold">Job description <span class="muted fw-normal">(optional)</span></label>
+            <textarea class="form-control" name="job_description" rows="3" maxlength="3000" placeholder="Paste the job description to be tested on its requirements"></textarea></div>
+          <div class="col-12"><label class="form-label fw-semibold">Key skills and names <span class="muted fw-normal">(optional, helps spelling)</span></label>
+            <textarea class="form-control" name="skills" rows="2" maxlength="1200" placeholder="e.g. your full name, project names, tools"></textarea></div>
+        </div>
+        <button class="btn btn-brand mt-3" id="startBtn">Start interview</button>
+      </form>
+      <div class="why mt-3"><i class="bi bi-shield-lock"></i> <b>Privacy:</b> your resume is sent to the AI provider to write
+        questions, and the file is not saved. Video is recorded only if you agree, and stays in this browser.
+        Your answer transcript and scores are saved.</div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card-x" style="height:auto">
+      <div class="card-title-x"><i class="bi bi-clock-history"></i> My mock interviews</div>
+      {% for m in interviews %}
+        <div class="concept">
+          <div class="d-flex justify-content-between gap-2"><div class="fw-semibold">{{ m.role }}</div>
+            <span class="tag">{{ type_labels.get(m.interview_type, m.interview_type) }}</span></div>
+          <div class="tiny muted mb-2">{{ m.answered_turns }}/{{ m.total_turns }} answered
+            {% if m.status == 'completed' and m.overall_score is not none %} · <b>{{ m.overall_score|round|int }}%</b>{% endif %}
+            · {{ m.created[:10] }}</div>
+          <div class="d-flex gap-2">
+            {% if m.status == 'completed' %}<a class="btn-soft" href="{{ url_for('mock_interview.report', iid=m.id) }}">View report</a>
+            {% else %}<a class="btn-soft" href="{{ url_for('mock_interview.room', iid=m.id) }}">Resume</a>{% endif %}
+            <form method="post" action="{{ url_for('mock_interview.delete', iid=m.id) }}">{{ csrf_field() }}<button class="btn-soft">Delete</button></form>
+          </div>
+        </div>
+      {% else %}<p class="muted mb-0">No mock interviews yet.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+  document.getElementById('mockStartForm').addEventListener('submit', function () {
+    var b = document.getElementById('startBtn');
+    b.disabled = true;
+    b.textContent = 'Preparing your questions...';
+  });
+</script>
+{% endblock %}

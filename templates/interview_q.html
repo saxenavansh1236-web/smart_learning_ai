@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Interview question {{ pos }}{% endblock %}
+{% block content %}
+{% set colors = {'easy': ['#dcfce7', '#166534'], 'medium': ['#fef3c7', '#92400e'], 'hard': ['#fee2e2', '#991b1b'], 'advanced': ['#ede9fe', '#5b21b6']} %}
+<div class="row justify-content-center"><div class="col-lg-9">
+  <div class="card-x">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <span class="pill">Question {{ pos }} of {{ total }}</span>
+      <span><span class="pill">{{ q.skill }}</span>
+        <span class="pill" style="background:{{ colors[q.level][0] }};color:{{ colors[q.level][1] }}">{{ level_label[q.level] }}</span></span>
+    </div>
+    <div class="d-flex gap-1 mb-3">
+      {% for lv in levels %}<div class="flex-fill" style="height:6px;border-radius:99px;background:{{ colors[lv][1] if levels.index(lv) <= levels.index(q.level) else 'var(--line)' }}"></div>{% endfor %}
+    </div>
+    <div class="tiny muted mb-2">{{ s.title }} · difficulty rises from Easy to Advanced</div>
+    <h4 class="fw-bold mb-3">{{ q.question }}</h4>
+
+    {% if not attempt %}
+      <form method="post">{{ csrf_field() }}
+        {% for letter, text in options %}
+          <label class="opt"><input type="radio" name="answer" value="{{ letter }}" required><span class="letter">{{ letter }}</span><span>{{ text }}</span></label>
+        {% endfor %}
+        <div class="text-end mt-3"><button class="btn btn-brand">Check my answer <i class="bi bi-arrow-right"></i></button></div>
+      </form>
+    {% else %}
+      {% for letter, text in options %}
+        <div class="opt" style="cursor:default;{% if letter == q.correct_answer %}border-color:#16a34a;background:rgba(22,163,74,.10){% elif letter == attempt.chosen %}border-color:#dc2626;background:rgba(220,38,38,.10){% endif %}">
+          <span class="letter">{{ letter }}</span><span>{{ text }}</span>
+          {% if letter == q.correct_answer %}<i class="bi bi-check-circle-fill text-success ms-auto"></i>{% elif letter == attempt.chosen %}<i class="bi bi-x-circle-fill text-danger ms-auto"></i>{% endif %}
+        </div>
+      {% endfor %}
+
+      {% if attempt.is_correct %}
+        <div class="alert-x alert-success mt-3 mb-2"><i class="bi bi-check-circle-fill fs-5"></i><div><strong>Correct!</strong> Well done.</div></div>
+        <details class="mb-3"><summary class="fw-semibold" style="cursor:pointer">Why this is right (and a real-world example)</summary>
+          <p class="mt-2 mb-2" style="white-space:pre-wrap">{{ q.explanation }}</p>
+          {% if q.example %}<p class="mb-0 muted"><b>Real-world example:</b> {{ q.example }}</p>{% endif %}</details>
+      {% else %}
+        <div class="alert-x alert-danger mt-3 mb-2"><i class="bi bi-x-circle-fill fs-5"></i>
+          <div><strong>Not quite.</strong> You chose: {{ chosen_text }}<br>The correct answer is: <b>{{ correct_text }}</b></div></div>
+        <div class="card-x mb-2" style="height:auto"><div class="card-title-x"><i class="bi bi-journal-text"></i> Full explanation</div>
+          <p class="mb-0" style="white-space:pre-wrap">{{ q.explanation }}</p></div>
+        {% if q.example %}
+        <div class="card-x mb-3 next-card" style="height:auto"><div class="card-title-x"><i class="bi bi-globe2"></i> Real-world example</div>
+          <p class="mb-0">{{ q.example }}</p></div>{% endif %}
+      {% endif %}
+
+      <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+        <a class="btn-soft" href="{{ url_for('features.chat', q=q.question) }}">🤖 Ask the tutor about this</a>
+        {% if pos < total %}<a class="btn btn-brand" href="{{ url_for('interview.question', set_id=s.id, pos=pos + 1) }}">Next question <i class="bi bi-arrow-right"></i></a>
+        {% else %}<a class="btn btn-brand" href="{{ url_for('interview.result', set_id=s.id) }}">See my results <i class="bi bi-flag"></i></a>{% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div></div>
+{% endblock %}

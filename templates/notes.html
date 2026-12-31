@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Notes Helper{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-x" style="height:auto">
+      <div class="card-title-x"><i class="bi bi-journal-richtext"></i> Explain your notes or questions (English + Hinglish)</div>
+      <p class="muted">Upload your notes or question paper, or paste any topic/question. Every topic is explained clearly in
+        <b>both English and Hinglish</b>, with <b>important exam topics</b> and a <b>real-world example</b> for each.</p>
+      <form method="post" action="{{ url_for('growth.notes_explain') }}" enctype="multipart/form-data" id="notesForm">
+        {{ csrf_field() }}
+        <label class="form-label fw-semibold">1. Upload notes or question paper <span class="muted fw-normal">(PDF, DOCX or TXT, up to 20 MB)</span></label>
+        <input class="form-control mb-3" type="file" name="notes_file" accept=".pdf,.docx,.txt">
+
+        <label class="form-label fw-semibold">or paste your notes / questions</label>
+        <textarea class="form-control mb-3" name="notes_text" rows="7" maxlength="120000"
+                  placeholder="Paste your syllabus, class notes, or exam questions here...&#10;Example: What is Normalization in DBMS? Explain 1NF, 2NF, 3NF and Acid properties."></textarea>
+
+        <label class="form-label fw-semibold">2. Subject name <span class="muted fw-normal">(optional)</span></label>
+        <input class="form-control mb-3" name="subject" maxlength="60" placeholder="e.g. DBMS, Operating Systems, Biology">
+
+        <button class="btn btn-brand" id="notesBtn"><i class="bi bi-stars"></i> Explain in English &amp; Hinglish</button>
+      </form>
+      <div class="why mt-3">
+        <i class="bi bi-shield-lock"></i> <b>Privacy:</b> uploaded files are read in memory and never saved to disk.
+        Only the structured explanation guide (summary, important topics, explanations and examples) is stored, and you can delete it anytime.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card-x mb-3" style="height:auto">
+      <div class="card-title-x"><i class="bi bi-check2-all"></i> What you get</div>
+      <div class="small muted d-flex flex-column gap-2">
+        <div><i class="bi bi-translate text-primary me-1"></i> <b>Dual language:</b> switch between <b>Both</b>, <b>English</b>, or <b>Hinglish</b> across every lecture &amp; subtopic.</div>
+        <div><i class="bi bi-layers-fill text-info me-1"></i> <b>Full PDF coverage:</b> reads up to 120 pages and splits into lecture-by-lecture notes (never cuts off at page 10).</div>
+        <div><i class="bi bi-table text-primary me-1"></i> <b>Tables, pros/cons &amp; numericals:</b> comparison tables, step-by-step solved numericals, and visual flow diagrams.</div>
+        <div><i class="bi bi-star-fill text-warning me-1"></i> <b>Important topics &amp; exam Qs:</b> priority exam topics, real-world examples, and likely exam questions per lecture.</div>
+        <div><i class="bi bi-printer text-success me-1"></i> <b>Save as PDF:</b> print or save the full lecture-wise handbook anytime.</div>
+      </div>
+    </div>
+
+    <div class="card-x" style="height:auto">
+      <div class="card-title-x"><i class="bi bi-collection"></i> My explained notes</div>
+      {% for g in guides %}
+        <div class="concept">
+          <div class="d-flex justify-content-between gap-2">
+            <div class="fw-semibold">{{ g.title }}</div>
+            <span class="tag">{{ 'File' if g.source_type == 'file' else 'Text' }}</span>
+          </div>
+          <div class="tiny muted mb-2">
+            {{ g.topic_count }} lecture(s)/topic(s) · {{ g.important_count }} important{% if g.pages_read and g.pages_read > 1 %} · {{ g.pages_read }} pages{% endif %} · {{ g.created[:10] }}
+          </div>
+          <div class="d-flex gap-2">
+            <a class="btn-soft" href="{{ url_for('growth.notes_view', nid=g.id) }}">Open guide</a>
+            <form method="post" action="{{ url_for('growth.notes_delete', nid=g.id) }}">
+              {{ csrf_field() }}
+              <button class="btn-soft" title="Delete this guide">Delete</button>
+            </form>
+          </div>
+        </div>
+      {% else %}
+        <p class="muted mb-0">No saved guides yet. Upload your notes or paste a question to start.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+  document.getElementById('notesForm').addEventListener('submit', function () {
+    var b = document.getElementById('notesBtn');
+    b.disabled = true;
+    b.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Generating complete lecture-wise notes in English & Hinglish... (long PDFs may take 1–2 min)';
+  });
+</script>
+{% endblock %}

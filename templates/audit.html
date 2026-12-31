@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Audit Log{% endblock %}
+{% block content %}
+<p class="muted">Important actions are recorded: logins, failed logins, attendance changes, student reports opened and refused access. Latest 200 entries.</p>
+<div class="card-x"><div class="table-responsive"><table class="table-x">
+  <thead><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Details</th><th>IP</th></tr></thead>
+  <tbody>{% for r in rows %}
+    <tr><td class="text-nowrap">{{ r.ts }}</td><td>{{ r.user_name or '—' }}</td><td>{{ r.role or '—' }}</td>
+      <td><span class="tag">{{ r.action }}</span></td><td>{{ r.details }}</td><td class="tiny muted">{{ r.ip }}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No entries yet.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

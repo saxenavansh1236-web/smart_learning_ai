@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Study Plan{% endblock %}
+{% block content %}
+<p class="muted">Search <b>any topic</b> to generate a tailored study plan, or leave the topic blank to build a plan around your weakest quiz concepts.</p>
+
+<form method="post" class="card-x mb-4" style="height:auto" id="planForm">{{ csrf_field() }}
+  <div class="row g-3 align-items-end">
+    <div class="col-lg-5">
+      <label class="form-label fw-semibold">Topic to study <span class="muted fw-normal">(optional)</span></label>
+      <input class="form-control" name="topic" id="planTopic" maxlength="60" value="{{ topic }}"
+             placeholder="e.g. DBMS, Operating Systems, Cybersecurity">
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label fw-semibold">Days left</label>
+      <input class="form-control" type="number" name="days" min="1" max="60" value="{{ days }}">
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label fw-semibold">Hours / day</label>
+      <input class="form-control" type="number" name="hours" min="0.5" max="8" step="0.5" value="{{ hours }}">
+    </div>
+    <div class="col-lg-3">
+      <button class="btn btn-brand w-100" id="planBtn"><i class="bi bi-calendar2-check"></i> Create plan</button>
+    </div>
+  </div>
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+    <div class="d-flex flex-wrap gap-1 align-items-center">
+      <span class="tiny muted me-1">Quick topics:</span>
+      {% for qt in quick_topics %}
+        <button type="button" class="btn-soft quick-topic" data-topic="{{ qt }}">{{ qt }}</button>
+      {% endfor %}
+    </div>
+    <div class="form-check mb-0">
+      <input class="form-check-input" type="checkbox" name="use_ai" value="1" id="planAi" {{ 'checked' if use_ai else '' }}>
+      <label class="form-check-label tiny muted" for="planAi">Use AI for custom searched topics</label>
+    </div>
+  </div>
+</form>
+
+{% if plan and plan.warning %}
+  <div class="alert alert-warning py-2 small"><i class="bi bi-info-circle me-1"></i> {{ plan.warning }}</div>
+{% endif %}
+
+{% if not plan %}
+  <div class="alert alert-info">Search a topic above to build a custom plan right away — or take at least one quiz first so we can plan around your weak concepts.</div>
+{% else %}
+  <div class="card-x mb-4" style="height:auto">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+      <div>
+        <h5 class="fw-bold mb-1">
+          {% if plan.mode == 'topic' %}
+            Study plan: {{ plan.topic }}
+          {% else %}
+            Study plan from your weak concepts
+          {% endif %}
+          <span class="tag ms-1">{{ plan.source }}</span>
+        </h5>
+        <div class="tiny muted">{{ plan.total_minutes }} min per day · {{ days }} day(s) total</div>
+      </div>
+      {% if plan.mode == 'topic' %}
+        <div class="d-flex gap-2 flex-wrap">
+          <form method="post" action="{{ url_for('quiz_start') }}">
+            {{ csrf_field() }}<input type="hidden" name="topic" value="{{ plan.topic }}">
+            <button class="btn-soft"><i class="bi bi-play-fill"></i> Start quiz</button>
+          </form>
+          <a class="btn-soft" href="{{ url_for('features.chat', q='Create a beginner summary of ' ~ plan.topic ~ ' with a real-world example') }}">
+            <i class="bi bi-robot"></i> Ask tutor
+          </a>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="mt-2">
+      <strong class="small me-1">Focus concepts:</strong>
+      {% for t in plan.focus %}
+        <span class="status s-{{ t.status if t.status != 'new' else 'average' }}" style="margin:0 4px 4px 0;display:inline-block">
+          {{ t.topic }}{% if t.accuracy is not none %} {{ t.accuracy|round|int }}%{% endif %}
+        </span>
+      {% endfor %}
+    </div>
+
+    {% if plan.resources %}
+      <div class="mt-3 pt-2 border-top d-flex flex-wrap gap-2 align-items-center" style="border-color:var(--line)!important">
+        <span class="tiny muted fw-semibold">Study resources:</span>
+        {% for r in plan.resources %}
+          <a class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener noreferrer" href="{{ r.url }}">{{ r.type }}: {{ r.name }}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+
+  <h5 class="fw-bold mt-4 mb-3">Daily plan (next {{ plan.daily|length }} day{{ '' if plan.daily|length == 1 else 's' }})</h5>
+  <div class="row g-3 mb-4">
+    {% for d in plan.daily %}
+    <div class="col-md-6 col-xl-4">
+      <div class="card-x">
+        <div class="fw-bold mb-2" style="color:var(--brand)">{{ d.day }}</div>
+        {% for b in d.blocks %}
+          <div class="mb-2 small">
+            ⏱ <b>{{ b.minutes }} min</b> {{ b.task }}
+            {% if b.topic %}
+              <form method="post" action="{{ url_for('quiz_start') }}" class="d-inline">
+                {{ csrf_field() }}
+                <input type="hidden" name="topic" value="{{ b.topic }}">
+                <button class="btn-soft ms-1">Start</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="card-x" style="height:auto">
+    <div class="card-title-x"><i class="bi bi-flag"></i> Weekly targets</div>
+    <div class="table-responsive">
+      <table class="table-x">
+        <thead><tr><th>Week</th><th>Focus</th><th>Targets</th></tr></thead>
+        <tbody>
+          {% for w in plan.weekly %}
+          <tr>
+            <td class="fw-semibold">{{ w.week }}</td>
+            <td>{{ w.focus }}</td>
+            <td>{{ w.targets|join(' · ') }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+  document.querySelectorAll('.quick-topic').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.getElementById('planTopic').value = btn.dataset.topic;
+      document.getElementById('planForm').submit();
+    });
+  });
+  document.getElementById('planForm').addEventListener('submit', function () {
+    var b = document.getElementById('planBtn');
+    b.disabled = true;
+    b.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Building plan...';
+  });
+</script>
+{% endblock %}

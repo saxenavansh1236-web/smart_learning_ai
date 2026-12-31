@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Roadmap{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-x" style="height:auto">
+      <div class="card-title-x"><i class="bi bi-map"></i> What do you want to become or learn?</div>
+      <p class="muted">Type any goal. You get ordered stages, from the very basics to advanced skills and career, with what to learn in each stage,
+        what must be finished first, and a quiz for every topic. Example: <b>Cybersecurity</b> starts with computer basics, then computer networks, then Linux and Windows, and so on.</p>
+      <form method="post" action="{{ url_for('growth.roadmap_generate') }}" id="roadmapForm">{{ csrf_field() }}
+        <input class="form-control form-control-lg mb-2" name="goal" required minlength="2" maxlength="60" placeholder="e.g. Cybersecurity, Web development, Game development">
+        <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="use_ai" value="1" id="useAi">
+          <label class="form-check-label" for="useAi">Write it with AI instead of using the built-in expert roadmap (needs your Gemini key)</label></div>
+        <button class="btn btn-brand" id="roadmapBtn"><i class="bi bi-stars"></i> Create my roadmap</button>
+      </form>
+      <div class="mt-3"><span class="tiny muted">Built-in expert roadmaps (work without AI):</span>
+        <div class="d-flex flex-wrap gap-2 mt-1">
+          {% for g in goals %}
+            <form method="post" action="{{ url_for('growth.roadmap_generate') }}">{{ csrf_field() }}<input type="hidden" name="goal" value="{{ g }}"><button class="chip" style="color:var(--brand);border-color:var(--brand);background:transparent">{{ g }}</button></form>
+          {% endfor %}
+        </div>
+        <div class="tiny muted mt-2">Any other goal is written by the AI and checked by the app.</div></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-x" style="height:auto">
+      <div class="card-title-x"><i class="bi bi-collection"></i> My roadmaps</div>
+      {% for r in roadmaps %}
+        <div class="concept">
+          <div class="d-flex justify-content-between gap-2"><div class="fw-semibold">{{ r.goal }}</div>
+            <span class="tag">{{ 'AI' if r.source == 'ai' else 'Expert' }}</span></div>
+          <div class="bar-track my-1"><div class="bar-fill" style="background:var(--brand);width:{{ (r.done * 100 // r.total) if r.total else 0 }}%"></div></div>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="tiny muted">{{ r.done }}/{{ r.total }} stages done</span>
+            <span class="d-flex gap-2"><a class="btn-soft" href="{{ url_for('growth.roadmap_view', rid=r.id) }}">Open</a>
+              <form method="post" action="{{ url_for('growth.roadmap_delete', rid=r.id) }}">{{ csrf_field() }}<button class="btn-soft">Delete</button></form></span>
+          </div>
+        </div>
+      {% else %}<p class="muted mb-0">No roadmap yet. Create your first one.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+  document.getElementById('roadmapForm').addEventListener('submit', function () {
+    var b = document.getElementById('roadmapBtn'); b.disabled = true;
+    b.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Building your roadmap...';
+  });
+</script>
+{% endblock %}

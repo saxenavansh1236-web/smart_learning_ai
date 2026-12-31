@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <div class="display-1 fw-800" style="color:var(--brand)">{{ code }}</div>
+  <h4 class="mb-2">{% if code == 404 %}Page not found{% elif code == 403 %}Not allowed{% elif code == 400 %}Request refused{% elif code == 429 %}Too many attempts{% else %}Something went wrong{% endif %}</h4>
+  <p class="muted">{{ message }}</p>
+  <a class="btn btn-brand" href="{{ url_for('home') }}">Go to home</a>
+</div>
+{% endblock %}

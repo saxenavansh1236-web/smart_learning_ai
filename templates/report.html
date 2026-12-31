@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Student report' if teacher else 'My report' }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 no-print flex-wrap gap-2">
+  <div><h3 class="fw-bold mb-0">{{ name }}</h3><span class="muted">Progress and explainable prediction report</span></div>
+  <div class="d-flex gap-2">
+    {% if teacher %}<a class="btn btn-outline-secondary" href="{{ url_for('features.teacher') }}">Back</a>{% endif %}
+    <button class="btn btn-brand" id="printBtn"><i class="bi bi-printer"></i> Print / Save as PDF</button>
+  </div>
+</div>
+
+<div class="row g-3 mb-3 text-center">
+  <div class="col-6 col-lg-3"><div class="card-x"><div class="kpi-num">{{ p.s.quizzes }}</div><div class="muted">Quizzes</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-x"><div class="kpi-num">{{ p.s.avg_score|round|int }}%</div><div class="muted">Average score</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-x"><div class="kpi-num">{% if p.s.attendance is not none %}{{ '%.0f'|format(p.s.attendance) }}%{% else %}—{% endif %}</div><div class="muted">Attendance</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-x"><div class="kpi-num">{{ p.eng.level }}</div><div class="muted">Engagement</div></div></div>
+</div>
+
+<div class="card-x mb-3" id="why">
+  <div class="card-title-x"><i class="bi bi-search-heart"></i> Why this prediction? (explainable AI)</div>
+  {% if p.explain %}
+    <div class="row g-4">
+      <div class="col-lg-5">
+        <div class="d-flex gap-3 align-items-center mb-3">
+          <div class="ring" style="--pct:{{ p.pred.probability }};--c:{{ '#16a34a' if p.pred.label == 'Likely to Pass' else '#dc2626' }}"><span>{{ p.pred.probability|round|int }}%</span></div>
+          <div><div class="verdict {{ 'good' if p.pred.label == 'Likely to Pass' else 'bad' }}">Prediction: {{ p.explain.headline }}</div>
+            <span class="pill">Confidence {{ p.pred.confidence|round|int }}% · {{ p.pred.confidence_label }}</span></div>
+        </div>
+        <ul>{% for b in p.explain.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+      </div>
+      <div class="col-lg-7">
+        <div class="fw-semibold mb-1">How much each factor influenced this prediction</div>
+        {% for f in p.explain.factors %}
+          <div class="dv"><div class="label">{{ f.label }}<div class="tiny muted">{{ f.value }}</div></div>
+            <div class="track"><div class="fill {{ 'pos' if f.impact > 0 else 'neg' }}" style="width:{{ [f.impact|abs * 0.5, 50]|min }}%"></div></div>
+            <div class="val {{ 'text-success' if f.impact > 0 else 'text-danger' }}">{{ '%+d'|format(f.impact) }}%</div></div>
+        {% endfor %}
+        <div class="tiny muted">Each bar is the share of the total influence (log-odds) compared with an average student in the training data. Green pushes towards passing, red towards risk.</div>
+      </div>
+    </div>
+    <hr>
+    <div class="fw-semibold mb-1">What could help</div>
+    <ul class="mb-2">{% for a in p.explain.actions %}<li>{{ a }}</li>{% endfor %}</ul>
+    <div class="alert-x alert-warning mb-0"><i class="bi bi-info-circle-fill"></i><div class="small">{{ p.explain.note }}
+      Model: {{ p.pred.model_name }}{% if p.pred.accuracy %}, {{ p.pred.accuracy }}% accuracy on a held-out test set{% endif %}. <a href="{{ url_for('features.model') }}">Model details</a></div></div>
+  {% else %}
+    <p class="muted mb-0">The prediction and its explanation appear after 2 quizzes.</p>
+  {% endif %}
+</div>
+
+{% if actions %}
+<div class="card-x mb-3"><div class="card-title-x"><i class="bi bi-clipboard-check"></i> Suggested teacher actions</div>
+  {% for a in actions %}<div class="mb-2"><span class="prio {{ a.priority }}">{{ a.priority }}</span> <b>{{ a.action }}</b><div class="muted small">{{ a.reason }}</div></div>{% endfor %}
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card-x"><div class="card-title-x"><i class="bi bi-exclamation-triangle"></i> Early warning</div>
+    <span class="status s-{{ 'weak' if p.warn.color == 'danger' else 'average' if p.warn.color == 'warning' else 'strong' if p.warn.color == 'success' else 'new' }}" style="margin:0">{{ p.warn.level }}</span>
+    <ul class="mt-2 mb-0">{% for f in p.warn.flags %}<li>{{ f }}</li>{% endfor %}</ul></div></div>
+  <div class="col-lg-6"><div class="card-x"><div class="card-title-x"><i class="bi bi-lightbulb"></i> Advice</div>
+    <ul class="mb-0">{% for a in p.advice %}<li>{{ a }}</li>{% endfor %}</ul></div></div>
+</div>
+
+<div class="card-x mb-3"><div class="card-title-x"><i class="bi bi-diagram-3"></i> Concept-level performance</div>
+  {% if p.topics %}<table class="table-x"><thead><tr><th>Concept</th><th>Topic</th><th>Attempts</th><th>Accuracy</th><th>Status</th></tr></thead>
+    <tbody>{% for t in p.topics %}<tr><td>{{ t.topic }}</td><td>{{ t.main_topic }}</td><td>{{ t.attempted }}</td><td>{{ t.accuracy|round|int }}%</td>
+      <td><span class="status s-{{ t.status }}" style="margin:0">{{ {'weak': 'Weak', 'average': 'Average', 'strong': 'Strong', 'new': 'Needs more data'}[t.status] }}</span></td></tr>{% endfor %}</tbody></table>
+  {% else %}<p class="muted mb-0">No quiz data yet.</p>{% endif %}</div>
+
+{% if not teacher %}
+<div class="card-x no-print"><div class="card-title-x"><i class="bi bi-envelope"></i> Send to parent</div>
+  <div class="input-group"><input class="form-control" id="parentEmail" type="email" placeholder="Parent's e-mail address">
+    <button class="btn btn-outline-primary" id="mailBtn">Open e-mail</button></div>
+  <p class="tiny muted mt-2 mb-0">Opens your e-mail app with the report text filled in.</p></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+  document.getElementById('printBtn').addEventListener('click', function () { window.print(); });
+  var mail = document.getElementById('mailBtn');
+  if (mail) mail.addEventListener('click', function () {
+    var to = document.getElementById('parentEmail').value;
+    window.location.href = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent('Progress report') +
+      '&body=' + encodeURIComponent({{ summary|tojson }});
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Model Insights{% endblock %}
+{% block content %}
+{% if not report %}
+  <div class="alert alert-warning">The ML models are not available. Install scikit-learn with <code>pip install scikit-learn</code> and restart the app.</div>
+{% else %}
+<div class="card-x mb-3">
+  <div class="card-title-x"><i class="bi bi-database"></i> Training data</div>
+  <p class="mb-1"><b>{{ report.source }}</b>: {{ report.n_rows }} students, {{ report.pass_rate }}% passed. Evaluation uses a hold-out test set of {{ report.n_test }} students.</p>
+  <p class="muted small mb-0">Source: Cortez, P. (2008). Student Performance. UCI Machine Learning Repository, licence CC BY 4.0 (two Portuguese schools: Maths and Portuguese classes). Trained {{ report.trained }}.
+    Grades G1 and G2 are mapped to the average score and trend, absences to attendance, and weekly study time to study effort.</p>
+</div>
+
+<div class="card-x mb-3">
+  <div class="card-title-x"><i class="bi bi-bar-chart-steps"></i> Model comparison</div>
+  <div class="table-responsive"><table class="table-x">
+    <thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-score</th><th>Cross-validated F1</th><th></th></tr></thead>
+    <tbody>{% for r in report.results %}
+      <tr {% if r.best %}style="background:rgba(79,70,229,.08)"{% endif %}><td class="fw-semibold">{{ r.name }}</td><td>{{ r.accuracy }}%</td><td>{{ r.precision }}%</td><td>{{ r.recall }}%</td><td>{{ r.f1 }}%</td><td>{{ r.cv_f1 }}%</td>
+        <td>{% if r.best %}<span class="pill" style="background:var(--brand);color:#fff">Selected</span>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+  <p class="tiny muted mt-2 mb-0">Precision, recall and F1 are for the <b>At Risk</b> class, because catching students who need help matters most.
+    Precision = of the students flagged At Risk, how many really were. Recall = of the students who really were At Risk, how many were caught.
+    The selected model has the best cross-validated F1, measured on training data only. All models are probability-calibrated and displayed probabilities are limited to 3-97%.</p>
+</div>
+
+<div class="row g-3">
+  {% for r in report.results if r.best %}
+  <div class="col-lg-5"><div class="card-x">
+    <div class="card-title-x"><i class="bi bi-grid-3x3"></i> Confusion matrix: {{ r.name }}</div>
+    <div class="cm">
+      <div class="h"></div><div class="h">Predicted At Risk</div><div class="h">Predicted Pass</div>
+      <div class="h">Actually At Risk</div><div class="good">{{ r.confusion[0][0] }}</div><div class="bad">{{ r.confusion[0][1] }}</div>
+      <div class="h">Actually Pass</div><div class="bad">{{ r.confusion[1][0] }}</div><div class="good">{{ r.confusion[1][1] }}</div>
+    </div>
+    <p class="tiny muted mt-2 mb-0">Green = correct predictions, red = mistakes (test set).</p>
+  </div></div>
+  {% endfor %}
+  <div class="col-lg-7"><div class="card-x">
+    <div class="card-title-x"><i class="bi bi-sliders"></i> Which factors matter most (overall)</div>
+    {% for f in report.importance %}
+      <div class="d-flex justify-content-between small mt-2"><span>{{ f.label }}</span><b>{{ f.share }}%</b></div>
+      <div class="bar-track"><div class="bar-fill" style="background:var(--brand);width:{{ f.share }}%"></div></div>
+    {% endfor %}
+    <p class="tiny muted mt-2 mb-0">Permutation importance on the test set: how much the model gets worse when a factor is shuffled.</p>
+  </div></div>
+</div>
+
+<div class="alert-x alert-warning mt-3"><i class="bi bi-info-circle-fill"></i><div class="small">
+  <b>Please read:</b> predictions are statistical estimates, not guaranteed results. The model learned from school grades of other students, and quiz results in this app are only a proxy for exam marks.
+  Use predictions to start a conversation and offer help, not to judge a student.</div></div>
+{% endif %}
+{% endblock %}

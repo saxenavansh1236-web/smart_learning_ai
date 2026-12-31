@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Interview results{% endblock %}
+{% block content %}
+<div class="card-x mb-3 text-center">
+  <div class="muted">{{ s.title }}</div>
+  <div class="d-flex justify-content-center my-3">
+    <div class="ring" style="--pct:{{ r.percent }};--c:{{ '#16a34a' if r.percent >= 70 else '#f59e0b' if r.percent >= 50 else '#dc2626' }};width:130px;height:130px"><span style="font-size:1.7rem">{{ r.correct }}/{{ r.answered }}</span></div>
+  </div>
+  <h4 class="fw-bold">{{ r.percent }}% · {% if r.percent >= 80 %}Interview ready!{% elif r.percent >= 50 %}Getting there, review the explanations below.{% else %}Keep practising, the explanations will help.{% endif %}</h4>
+  {% if r.answered < r.total %}<p class="muted">You answered {{ r.answered }} of {{ r.total }} questions.</p>{% endif %}
+  <div class="d-flex justify-content-center gap-2 flex-wrap">
+    {% if r.answered < r.total %}<a class="btn btn-brand" href="{{ url_for('interview.start', set_id=s.id) }}">Continue</a>{% endif %}
+    <form method="post" action="{{ url_for('interview.restart', set_id=s.id) }}">{{ csrf_field() }}<button class="btn btn-outline-secondary">Try this set again</button></form>
+    <a class="btn btn-outline-secondary" href="{{ url_for('interview.home') }}">New set from a resume</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card-x"><div class="card-title-x"><i class="bi bi-ladder"></i> Score by level</div>
+    {% for l in r.levels %}
+      <div class="d-flex justify-content-between small mt-2"><span>{{ l.label }}</span><b>{{ l.correct }}/{{ l.total }}</b></div>
+      <div class="bar-track"><div class="bar-fill {{ 'b-strong' if l.total and l.correct * 100 // l.total >= 70 else 'b-average' if l.total and l.correct * 100 // l.total >= 40 else 'b-weak' }}" style="width:{{ (l.correct * 100 // l.total) if l.total else 0 }}%"></div></div>
+    {% endfor %}
+  </div></div>
+  <div class="col-lg-6"><div class="card-x"><div class="card-title-x"><i class="bi bi-bullseye"></i> Skills to revise</div>
+    {% if r.to_revise %}
+      {% for k in r.to_revise %}<div class="d-flex justify-content-between small mb-1"><span>{{ k.skill }}</span><span class="status s-weak" style="margin:0">{{ k.correct }}/{{ k.answered }} correct</span></div>{% endfor %}
+      <p class="tiny muted mt-2 mb-0">Search these topics on the dashboard to practise them with quizzes.</p>
+    {% else %}<p class="muted mb-0">Nothing to revise. Every skill answered was correct.</p>{% endif %}
+  </div></div>
+</div>
+
+{% if r.wrong %}
+<h5 class="fw-bold mb-3">Questions to learn from</h5>
+{% for w in r.wrong %}
+<div class="card-x review no mb-3" style="height:auto">
+  <div class="d-flex justify-content-between gap-2"><strong>Q{{ w.pos }}. {{ w.question }}</strong><span><span class="tag">{{ w.skill }}</span> <span class="tag">{{ w.label }}</span></span></div>
+  <p class="mb-1 mt-2 text-danger"><i class="bi bi-x-circle-fill"></i> Your answer: {{ w.chosen }}</p>
+  <p class="mb-2 text-success"><b><i class="bi bi-check-circle-fill"></i> Correct answer: {{ w.correct }}</b></p>
+  <p class="mb-2" style="white-space:pre-wrap">{{ w.explanation }}</p>
+  {% if w.example %}<p class="mb-2 muted"><b>Real-world example:</b> {{ w.example }}</p>{% endif %}
+  <a class="btn-soft" href="{{ url_for('features.chat', q=w.question) }}">🤖 Ask the tutor</a>
+</div>
+{% endfor %}
+{% elif r.answered %}
+<div class="alert-x alert-success"><i class="bi bi-trophy-fill fs-5"></i><div><strong>No mistakes in this set.</strong> Try a new set from an updated resume or a different job role.</div></div>
+{% endif %}
+{% endblock %}

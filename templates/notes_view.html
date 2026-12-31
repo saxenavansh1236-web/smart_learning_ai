@@ -1,0 +1,412 @@
+{% extends "base.html" %}
+{% block title %}{{ g.title }}{% endblock %}
+{% block head %}
+<style>
+{% raw %}
+.lang-toggle .btn-lang{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:99px;padding:5px 14px;font-size:.82rem;font-weight:700;cursor:pointer;transition:.15s}
+.lang-toggle .btn-lang.active{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:#fff}
+.lang-panel{border-radius:14px;padding:13px 15px;border:1px solid var(--line);background:var(--bg);height:100%}
+.lang-panel .lang-lbl{font-size:.7rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin-bottom:5px;display:inline-flex;align-items:center;gap:5px}
+.lang-panel.en .lang-lbl{color:#4f46e5}
+.lang-panel.hi .lang-lbl{color:#db2777}
+[data-bs-theme="dark"] .lang-panel.en .lang-lbl{color:#a5b4fc}
+[data-bs-theme="dark"] .lang-panel.hi .lang-lbl{color:#f9a8d4}
+
+.example-box{border-radius:14px;padding:11px 14px;background:rgba(22,163,74,.08);border:1px solid rgba(22,163,74,.28);font-size:.9rem}
+[data-bs-theme="dark"] .example-box{background:rgba(34,197,94,.11);border-color:rgba(74,222,128,.28)}
+.prio-Core{background:#e0e7ff;color:#3730a3}
+[data-bs-theme="dark"] .prio-Core{background:#26305c;color:#c7d2fe}
+
+.toc-bar{display:flex;flex-wrap:wrap;gap:6px}
+.toc-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:99px;font-size:.76rem;font-weight:600;border:1px solid var(--line);background:var(--bg);color:var(--ink);transition:.15s}
+.toc-chip:hover{border-color:var(--brand);background:rgba(99,102,241,.12);color:var(--ink)}
+
+.unit-banner{display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:99px;font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;margin:18px 0 10px}
+.lec-pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.72rem;font-weight:800;background:rgba(99,102,241,.15);color:var(--brand);margin-right:6px}
+[data-bs-theme="dark"] .lec-pill{background:rgba(129,140,248,.2);color:#c7d2fe}
+
+.subtopic-card{border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:10px;background:rgba(148,163,184,.04)}
+.subtopic-card:last-child{margin-bottom:0}
+
+.flow-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;border-radius:14px;border:1px dashed rgba(99,102,241,.4);background:rgba(99,102,241,.06)}
+.flow-step{padding:5px 12px;border-radius:10px;font-size:.82rem;font-weight:700;background:var(--card);border:1px solid rgba(99,102,241,.35);color:var(--ink)}
+.flow-arrow{color:var(--brand);font-weight:800;font-size:1rem}
+
+.pros-box{border-radius:14px;padding:11px 14px;background:rgba(22,163,74,.07);border:1px solid rgba(22,163,74,.25);height:100%}
+.cons-box{border-radius:14px;padding:11px 14px;background:rgba(220,38,38,.07);border:1px solid rgba(220,38,38,.25);height:100%}
+
+.num-box{border-radius:14px;padding:13px 15px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.32);margin-bottom:10px}
+.num-ans{display:inline-block;padding:4px 12px;border-radius:10px;background:rgba(245,158,11,.2);border:1px solid rgba(245,158,11,.5);font-weight:800;font-size:.88rem;margin-top:6px}
+
+.exam-box{border-radius:14px;padding:12px 15px;background:rgba(14,165,233,.08);border:1px solid rgba(14,165,233,.28)}
+[data-bs-theme="dark"] .exam-box{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.28)}
+
+.notes-table{width:100%;border-collapse:collapse;font-size:.86rem;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.notes-table th{background:rgba(99,102,241,.12);color:var(--ink);font-weight:700;padding:8px 11px;border-bottom:1px solid var(--line);text-align:left}
+.notes-table td{padding:8px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+.notes-table tr:last-child td{border-bottom:0}
+
+.lec-toggle-btn{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:10px;padding:3px 10px;font-size:.78rem;font-weight:600;cursor:pointer}
+.lec-toggle-btn:hover{border-color:var(--brand);color:var(--ink)}
+
+@media print{
+  .lec-body{display:block !important}
+  .card-x{break-inside:avoid;margin-bottom:14px}
+}
+{% endraw %}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card-x mb-3" style="height:auto">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-2">
+    <div>
+      <h4 class="fw-bold mb-1">
+        {{ g.title }}
+        <span class="tag">{{ 'Uploaded file' if g.source_type == 'file' else 'Pasted text' }}</span>
+      </h4>
+      <div class="tiny muted">
+        {{ g.topics|length }} lecture(s)/topic(s) · {{ g.important_topics|length }} important highlight(s)
+        {% if g.pages_read and g.pages_read > 1 %} · {{ g.pages_read }} pages{% endif %}
+        · {{ g.created[:10] }}
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap no-print">
+      <div class="lang-toggle d-flex gap-1" id="langToggle" role="group" aria-label="Language view">
+        <button type="button" class="btn-lang active" data-mode="both">Both</button>
+        <button type="button" class="btn-lang" data-mode="en">English</button>
+        <button type="button" class="btn-lang" data-mode="hi">Hinglish</button>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="printBtn"><i class="bi bi-printer"></i> Print / PDF</button>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('growth.notes_home') }}">All notes</a>
+    </div>
+  </div>
+
+  {% if g.syllabus_note %}
+    <div class="why mt-2 mb-2"><i class="bi bi-info-circle me-1"></i> {{ g.syllabus_note }}</div>
+  {% endif %}
+
+  {% if g.summary_en or g.summary_hinglish %}
+  <div class="row g-3 mt-1">
+    {% if g.summary_en %}
+    <div class="col-md-6 lang-col" data-lang="en" data-default-col="col-md-6">
+      <div class="lang-panel en">
+        <div class="lang-lbl"><i class="bi bi-translate"></i> Summary · English</div>
+        <div class="small">{{ g.summary_en }}</div>
+      </div>
+    </div>
+    {% endif %}
+    {% if g.summary_hinglish %}
+    <div class="col-md-6 lang-col" data-lang="hi" data-default-col="col-md-6">
+      <div class="lang-panel hi">
+        <div class="lang-lbl"><i class="bi bi-chat-quote"></i> Summary · Hinglish</div>
+        <div class="small">{{ g.summary_hinglish }}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if g.important_topics %}
+<div class="card-x mb-3" style="height:auto">
+  <div class="card-title-x"><i class="bi bi-star-fill text-warning"></i> Important topics to focus on ({{ g.important_topics|length }})</div>
+  <div class="row g-3">
+    {% for it in g.important_topics %}
+    <div class="col-md-6 col-xl-4">
+      <div class="p-3 rounded-4 border h-100" style="border-color:var(--line)">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+          <div class="fw-bold small">{{ it.topic }}</div>
+          <span class="prio {{ 'prio-Core' if it.priority == 'Core' else it.priority }}">{{ it.priority }}</span>
+        </div>
+        {% if it.why_important %}<div class="tiny muted mb-2">{{ it.why_important }}</div>{% endif %}
+        {% if it.real_world_example %}
+          <div class="example-box tiny"><b>🌍 Example:</b> {{ it.real_world_example }}</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Jump / Filter Bar for Lecture-Wise Handbook -->
+<div class="card-x mb-3 no-print" style="height:auto">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <div class="fw-bold small"><i class="bi bi-list-nested text-primary me-1"></i> Quick jump to any lecture / topic</div>
+    <div class="d-flex gap-2 align-items-center">
+      <input type="search" class="form-control form-control-sm" id="topicSearch" placeholder="Filter topics..." style="width:190px">
+      <button type="button" class="lec-toggle-btn" id="expandAllBtn">Expand all</button>
+      <button type="button" class="lec-toggle-btn" id="collapseAllBtn">Collapse all</button>
+    </div>
+  </div>
+  <div class="toc-bar">
+    {% for t in g.topics %}
+      <a href="#lec-{{ loop.index }}" class="toc-chip">
+        {% if t.lecture %}<span style="color:var(--brand)">{{ t.lecture }}</span>{% else %}<span>{{ loop.index }}.</span>{% endif %}
+        <span>{{ t.name[:34] }}{{ '…' if t.name|length > 34 else '' }}</span>
+      </a>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Complete Lecture-Wise Notes -->
+{% set ns = namespace(last_unit='') %}
+{% for t in g.topics %}
+  {% if t.unit and t.unit != ns.last_unit %}
+    {% set ns.last_unit = t.unit %}
+    <div class="unit-banner"><i class="bi bi-bookmark-star-fill"></i> {{ t.unit }}</div>
+  {% endif %}
+
+  <div class="card-x mb-3 lec-card" id="lec-{{ loop.index }}" style="height:auto"
+       data-search="{{ (t.unit ~ ' ' ~ t.lecture ~ ' ' ~ t.name)|lower }}">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+      <div>
+        <h5 class="fw-bold mb-0">
+          {% if t.lecture %}<span class="lec-pill">{{ t.lecture }}</span>{% else %}{{ loop.index }}. {% endif %}{{ t.name }}
+        </h5>
+      </div>
+      <div class="d-flex align-items-center gap-2 no-print">
+        <span class="prio {{ 'prio-Core' if t.importance == 'Core' else t.importance }}">{{ t.importance }}</span>
+        <button type="button" class="lec-toggle-btn lec-collapse" aria-expanded="true">Hide</button>
+      </div>
+    </div>
+
+    <div class="lec-body pt-2">
+      <!-- Main English + Hinglish Explanation -->
+      <div class="row g-3 mb-3">
+        <div class="col-lg-6 lang-col" data-lang="en" data-default-col="col-lg-6">
+          <div class="lang-panel en">
+            <div class="lang-lbl"><i class="bi bi-globe"></i> English (exam-ready)</div>
+            <div style="white-space:pre-line">{{ t.english }}</div>
+          </div>
+        </div>
+        <div class="col-lg-6 lang-col" data-lang="hi" data-default-col="col-lg-6">
+          <div class="lang-panel hi">
+            <div class="lang-lbl"><i class="bi bi-chat-heart"></i> Hinglish (easy explanation)</div>
+            <div style="white-space:pre-line">{{ t.hinglish }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual Flow Diagram -->
+      {% if t.diagram_flow %}
+        <div class="mb-3">
+          <div class="tiny fw-bold text-uppercase muted mb-1" style="letter-spacing:.06em"><i class="bi bi-diagram-2 me-1"></i> Flow diagram</div>
+          <div class="flow-strip">
+            {% for step in t.diagram_flow %}
+              <span class="flow-step">{{ step }}</span>
+              {% if not loop.last %}<span class="flow-arrow">→</span>{% endif %}
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Detailed Subtopics -->
+      {% if t.subtopics %}
+        <div class="mb-3">
+          <div class="tiny fw-bold text-uppercase muted mb-2" style="letter-spacing:.06em"><i class="bi bi-journal-text me-1"></i> Detailed breakdown</div>
+          {% for st in t.subtopics %}
+            <div class="subtopic-card">
+              <div class="fw-bold mb-2">{{ loop.index }}. {{ st.heading }}</div>
+              {% if st.english or st.hinglish %}
+                <div class="row g-2 mb-2">
+                  {% if st.english %}
+                    <div class="col-lg-6 lang-col" data-lang="en" data-default-col="col-lg-6">
+                      <div class="small"><b style="color:#6366f1">EN:</b> {{ st.english }}</div>
+                    </div>
+                  {% endif %}
+                  {% if st.hinglish %}
+                    <div class="col-lg-6 lang-col" data-lang="hi" data-default-col="col-lg-6">
+                      <div class="small"><b style="color:#db2777">HI:</b> {{ st.hinglish }}</div>
+                    </div>
+                  {% endif %}
+                </div>
+              {% endif %}
+              {% if st.points %}
+                <ul class="small mb-0 ps-3">
+                  {% for pt in st.points %}<li>{{ pt }}</li>{% endfor %}
+                </ul>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <!-- Comparison Tables -->
+      {% if t.comparisons %}
+        {% for tbl in t.comparisons %}
+          <div class="mb-3">
+            <div class="tiny fw-bold text-uppercase muted mb-1" style="letter-spacing:.06em"><i class="bi bi-table me-1"></i> {{ tbl.title }}</div>
+            <div class="table-responsive">
+              <table class="notes-table">
+                <thead>
+                  <tr>{% for h in tbl.headers %}<th>{{ h }}</th>{% endfor %}</tr>
+                </thead>
+                <tbody>
+                  {% for row in tbl.rows %}
+                    <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      <!-- Advantages & Disadvantages -->
+      {% if t.pros or t.cons %}
+        <div class="row g-3 mb-3">
+          {% if t.pros %}
+            <div class="col-md-6">
+              <div class="pros-box">
+                <div class="tiny fw-bold text-success text-uppercase mb-1"><i class="bi bi-plus-circle me-1"></i> Advantages</div>
+                <ul class="small mb-0 ps-3">{% for p in t.pros %}<li>{{ p }}</li>{% endfor %}</ul>
+              </div>
+            </div>
+          {% endif %}
+          {% if t.cons %}
+            <div class="col-md-6">
+              <div class="cons-box">
+                <div class="tiny fw-bold text-danger text-uppercase mb-1"><i class="bi bi-dash-circle me-1"></i> Disadvantages</div>
+                <ul class="small mb-0 ps-3">{% for c in t.cons %}<li>{{ c }}</li>{% endfor %}</ul>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <!-- Worked Numericals / Step-by-step Examples -->
+      {% if t.numericals %}
+        <div class="mb-3">
+          <div class="tiny fw-bold text-uppercase muted mb-2" style="letter-spacing:.06em"><i class="bi bi-calculator me-1"></i> Solved numericals</div>
+          {% for num in t.numericals %}
+            <div class="num-box">
+              <div class="fw-bold small mb-2">Q: {{ num.question }}</div>
+              {% if num.steps %}
+                <ol class="small mb-1 ps-3">
+                  {% for s in num.steps %}<li>{{ s }}</li>{% endfor %}
+                </ol>
+              {% endif %}
+              {% if num.answer %}
+                <div class="num-ans">✅ Answer: {{ num.answer }}</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <!-- Real-World Example -->
+      {% if t.real_world_example %}
+        <div class="example-box mb-3">
+          <b>🌍 Real-world example:</b> {{ t.real_world_example }}
+        </div>
+      {% endif %}
+
+      <!-- Key Points & Likely Exam Questions -->
+      <div class="row g-3 mb-3">
+        {% if t.key_points %}
+          <div class="col-lg-6">
+            <div class="p-3 rounded-4 border h-100" style="border-color:var(--line)">
+              <div class="tiny fw-bold text-uppercase muted mb-1" style="letter-spacing:.06em"><i class="bi bi-bookmark-check me-1"></i> Key points to remember</div>
+              <ul class="small mb-0 ps-3">{% for kp in t.key_points %}<li>{{ kp }}</li>{% endfor %}</ul>
+            </div>
+          </div>
+        {% endif %}
+        {% if t.exam_questions %}
+          <div class="col-lg-6">
+            <div class="exam-box h-100">
+              <div class="tiny fw-bold text-uppercase mb-1" style="letter-spacing:.06em;color:var(--info)"><i class="bi bi-patch-question me-1"></i> Important exam questions</div>
+              <ul class="small mb-0 ps-3">{% for eq in t.exam_questions %}<li>{{ eq }}</li>{% endfor %}</ul>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="d-flex gap-2 flex-wrap no-print">
+        <form method="post" action="{{ url_for('quiz_start') }}">
+          {{ csrf_field() }}
+          <input type="hidden" name="topic" value="{{ t.name[:60] }}">
+          <button class="btn-soft"><i class="bi bi-lightning-charge"></i> Take quiz</button>
+        </form>
+        <a class="btn-soft" href="{{ url_for('features.chat', q='Explain ' ~ t.name[:120] ~ ' in Hinglish with another example and 1 exam question') }}">
+          <i class="bi bi-robot"></i> Ask AI Tutor
+        </a>
+        <a class="btn-soft" href="{{ url_for('features.plan', topic=t.name[:60]) }}">
+          <i class="bi bi-calendar2-check"></i> Build study plan
+        </a>
+      </div>
+    </div>
+  </div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+  (function () {
+    // 1. Both / English / Hinglish view switcher (works on summaries, main explanations AND subtopics)
+    var bar = document.getElementById('langToggle');
+    if (bar) {
+      bar.addEventListener('click', function (e) {
+        var btn = e.target.closest('.btn-lang');
+        if (!btn) return;
+        var mode = btn.dataset.mode;
+        bar.querySelectorAll('.btn-lang').forEach(function (b) {
+          b.classList.toggle('active', b.dataset.mode === mode);
+        });
+        document.querySelectorAll('.lang-col').forEach(function (col) {
+          var def = col.dataset.defaultCol || 'col-lg-6';
+          var isEn = col.dataset.lang === 'en';
+          var show = (mode === 'both') || (mode === 'en' && isEn) || (mode === 'hi' && !isEn);
+          col.classList.toggle('d-none', !show);
+          col.classList.toggle(def, mode === 'both');
+          col.classList.toggle('col-12', mode !== 'both');
+        });
+      });
+    }
+
+    // 2. Print / Save as PDF
+    var pBtn = document.getElementById('printBtn');
+    if (pBtn) pBtn.addEventListener('click', function () { window.print(); });
+
+    // 3. Individual lecture collapse/expand + Expand/Collapse all
+    document.querySelectorAll('.lec-card').forEach(function (card) {
+      var btn = card.querySelector('.lec-collapse');
+      var body = card.querySelector('.lec-body');
+      if (!btn || !body) return;
+      btn.addEventListener('click', function () {
+        var hidden = body.classList.toggle('d-none');
+        btn.textContent = hidden ? 'Show' : 'Hide';
+        btn.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+      });
+    });
+    var expAll = document.getElementById('expandAllBtn');
+    var colAll = document.getElementById('collapseAllBtn');
+    if (expAll) expAll.addEventListener('click', function () {
+      document.querySelectorAll('.lec-card').forEach(function (card) {
+        card.querySelector('.lec-body').classList.remove('d-none');
+        var b = card.querySelector('.lec-collapse'); if (b) { b.textContent = 'Hide'; b.setAttribute('aria-expanded', 'true'); }
+      });
+    });
+    if (colAll) colAll.addEventListener('click', function () {
+      document.querySelectorAll('.lec-card').forEach(function (card) {
+        card.querySelector('.lec-body').classList.add('d-none');
+        var b = card.querySelector('.lec-collapse'); if (b) { b.textContent = 'Show'; b.setAttribute('aria-expanded', 'false'); }
+      });
+    });
+
+    // 4. Live search filter across lectures/topics
+    var search = document.getElementById('topicSearch');
+    if (search) {
+      search.addEventListener('input', function () {
+        var q = search.value.trim().toLowerCase();
+        document.querySelectorAll('.lec-card').forEach(function (card) {
+          var match = !q || (card.dataset.search || '').indexOf(q) !== -1;
+          card.classList.toggle('d-none', !match);
+        });
+      });
+    }
+  })();
+</script>
+{% endblock %}
