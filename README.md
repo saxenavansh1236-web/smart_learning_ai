@@ -40,6 +40,8 @@ suggested interventions and outcome tracking.
 | Resume Interview Prep | Upload a resume and answer easy-to-advanced questions with explanations and examples | `modules/interview.py` |
 | AI Mock Interview | Live screening with camera preview, voice or typed answers, cross-questions and a full report | `modules/mock_interview.py`, `modules/interview_coach.py` |
 | Resume-based Mock Interview | Questions from the student’s resume and an optional job description | `modules/resume_interview.py` |
+| Video & PDF Notes | Notes, key terms and an MCQ quiz from a YouTube video or a notes file | `modules/study_tools.py` |
+| Study Time and Daily Targets | Automatic study timer and a daily timetable with your own time slots | `modules/study_tools.py` |
 | Interview PDF Report | Direct PDF download of a mock interview report | `modules/interview_pdf.py` |
 | Learning Roadmaps | 6 built-in expert roadmaps plus AI-generated ones, with stage tracking | `modules/roadmap.py` |
 | Concept Map | Prerequisite graph with mastered, learning, weak, ready and locked concepts | `modules/knowledge_graph.py` |
@@ -69,7 +71,7 @@ SECURITY  security.py · auth_utils.py · config.py
 BACKEND   app.py · features.py · interview_routes.py · mock_interview_routes.py · growth_routes.py
           modules/ (quiz, tutor, predictor, mock_interview, interview_coach, interview_pdf, ...)
         │  parameterised SQL
-DATABASE  SQLite (database.db, 20 tables)
+DATABASE  SQLite (database.db, 23 tables)
 
 data/student_performance.csv ──► models/predictor.pkl
 ```
@@ -110,6 +112,7 @@ smart_learning_complete/
 │   ├── interview_coach.py     # deep scoring, cross-questions, scenarios, STAR, skill gaps
 │   ├── interview_pdf.py       # PDF report builder
 │   ├── resume_interview.py    # questions from a resume and job description
+│   ├── study_tools.py         # video/PDF notes, study timer, daily targets
 │   ├── notes.py, predictor.py, explain.py, planner.py, reports.py, spaced.py, gamification.py
 │   ├── roadmap.py, knowledge_graph.py, topic_map.py, learning_loop.py
 │   └── interventions.py, intervention_tracking.py, ml_monitor.py
@@ -124,10 +127,10 @@ smart_learning_complete/
 
 ```bash
 cd smart_learning_complete
-pip install flask scikit-learn pypdf reportlab
+pip install flask scikit-learn pypdf reportlab youtube-transcript-api
 ```
 
-Also add `reportlab` to `requirements.txt`. `pypdf` reads PDF files; `reportlab` creates the interview PDF.
+Also add `reportlab` and `youtube-transcript-api` to `requirements.txt`. `pypdf` reads PDF files; `reportlab` creates the interview PDF.
 
 Create a file named `.env` beside `app.py` with a free Gemini key from **aistudio.google.com**:
 
@@ -155,6 +158,9 @@ python manage.py train-model
 ```
 
 ### Production notes
+
+For Render, set `DATABASE_PATH` to the persistent disk (for example `/var/data/database.db`) and start Gunicorn with
+`--timeout 300`, because AI requests on long files take time.
 
 Use HTTPS, set `APP_ENV=production`, run with `waitress` or `gunicorn`, and keep `.env`, `.secret_key` and
 `database.db` out of version control.
@@ -208,6 +214,8 @@ Use HTTPS, set `APP_ENV=production`, run with `waitress` or `gunicorn`, and keep
 | `/mock-interview/<id>/fix-transcript` (POST) | Transcript correction | student |
 | `/notes`, `/path`, `/plan`, `/revision`, `/careers`, `/report` | Study tools | student |
 | `/roadmap`, `/graph`, `/topic-map/`, `/gain` | Roadmaps, concept map, topic map, learning gain | student |
+| `/videos` | Video & PDF Notes | student |
+| `/study-time` | Study time and daily targets | student |
 | `/model` | Model Insights | logged-in users |
 | `/teacher`, `/teacher/student/<id>`, `/teacher/interventions`, `/teacher/audit` | Teacher tools | teacher |
 
@@ -298,9 +306,21 @@ Notes: up to 20 MB and 120 PDF pages, with bilingual explanations, exam topics, 
 
 `users`, `questions`, `quiz_sessions`, `attempts`, `reviews`, `interview_sets`, `interview_questions`,
 `interview_attempts`, `mock_interviews`, `mock_turns`, `chat_messages`, `tutor_memory`, `note_guides`, `roadmaps`,
-`roadmap_stages`, `learning_cycles`, `teacher_interventions`, `login_attempts`, `audit_log`, `topic_maps`
+`roadmap_stages`, `learning_cycles`, `teacher_interventions`, `login_attempts`, `audit_log`, `topic_maps`, `study_time`, `video_notes`, `daily_slots`
 
 The newer interview features need no database changes. To reset everything, stop the app and delete `database.db`.
+
+### Video & PDF Notes
+- **Sources:** a YouTube link (uses captions; you can paste the transcript), or a PDF, DOCX or TXT file up to 10 MB.
+- **Output:** summary, topic headings with points, key terms and up to 10 MCQs, in English or Hinglish. Notes are saved.
+- **Quiz:** counts as practice, and wrong answers go to Revision.
+- **Long content:** long videos give an overview from parts of the video. Files are processed in up to 4 parts.
+- **Limits:** 5 videos or files per hour. Needs an API key. Diagrams, and picture or sound in videos, are not read. YouTube may block captions on cloud servers.
+
+### Study Time and Daily Targets
+- Time is counted while the app is visible and was used in the last 3 minutes. Shows today, last 7 days and all time.
+- Students add slots (for example 06:00–08:00) with a topic. Slots repeat daily, cannot overlap (up to 20), and are ticked off per day.
+- The running slot is marked **Now**. There are no notifications.
 
 ---
 
@@ -357,6 +377,8 @@ in `templates/base.html`; delete that block to return to the colourful design in
 | No recording on the report | Tick the consent box and submit each answer |
 | "Could not read the resume" | Use a text-based PDF, DOCX or TXT up to 1 MB, or paste the text |
 | "Could not create questions from your resume" | Check the API key or AI limit and try again |
+| Could not get video captions | Use **Show transcript** on YouTube and paste the full text |
+| No readable text in a file | Scanned image PDFs are not supported; use a text-based file |
 | Mic button disabled | Use Chrome or Edge and allow microphone access |
 
 ---

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Study Time{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  {% for label, minutes in [('Today', today), ('Last 7 days', week_total), ('All time', total)] %}
+  <div class="col-md-4"><div class="card-x"><div class="kpi-num">{{ minutes // 60 }}h {{ minutes % 60 }}m</div><div class="kpi-label">{{ label }}</div></div></div>
+  {% endfor %}
+</div>
+<div class="card-x mb-3" style="height:auto">
+  <div class="card-title-x">My daily targets
+    <span class="pill ms-auto">{{ slots|selectattr('done')|list|length }} of {{ slots|length }} done today</span></div>
+  <form method="post" action="{{ url_for('study_tools.slot') }}" class="row g-2 mb-3">{{ csrf_field() }}
+    <div class="col-6 col-md-2"><label class="small">From</label><input class="form-control" type="time" name="start" required></div>
+    <div class="col-6 col-md-2"><label class="small">To</label><input class="form-control" type="time" name="end" required></div>
+    <div class="col-md-6"><label class="small">Topic</label><input class="form-control" name="topic" maxlength="80" required placeholder="e.g. Operating Systems: Deadlock"></div>
+    <div class="col-md-2 d-flex align-items-end"><button class="btn btn-brand w-100">Add</button></div>
+  </form>
+  {% for s in slots %}
+    <div class="concept slot d-flex align-items-center gap-2 flex-wrap" data-start="{{ s.start }}" data-end="{{ s.end }}">
+      <b>{{ s.start }} – {{ s.end }}</b>
+      <span class="{{ 'text-decoration-line-through muted' if s.done }}">{{ s.topic }}</span>
+      <span class="tag now d-none">Now</span>
+      <form method="post" action="{{ url_for('study_tools.slot') }}" class="ms-auto d-flex gap-2">{{ csrf_field() }}
+        <input type="hidden" name="id" value="{{ s.id }}">
+        <button class="btn-soft" name="action" value="done">{{ 'Undo' if s.done else 'Mark done' }}</button>
+        <button class="btn-soft" name="action" value="delete">Delete</button></form>
+    </div>
+  {% else %}<p class="muted mb-0">No targets yet. Add slots such as 06:00 to 08:00.</p>{% endfor %}
+</div>
+<div class="card-x" style="height:auto">
+  {% for day, minutes in week %}
+    <div class="dv"><span class="label">{{ day }}</span>
+      <div class="flex-fill bar-track"><div class="bar-fill" style="background:var(--brand);width:{{ minutes * 100 // top }}%"></div></div>
+      <span class="val">{{ minutes }} min</span></div>
+  {% endfor %}
+  <div class="tiny muted mt-2">Counts time while this app is visible and you have used it in the last 3 minutes.</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+  (function mark() {   // show which slot is running now
+    var d = new Date(), now = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    document.querySelectorAll('.slot').forEach(function (s) {
+      s.querySelector('.now').classList.toggle('d-none', !(now >= s.dataset.start && now < s.dataset.end));
+    });
+    setTimeout(mark, 30000);
+  })();
+</script>
+{% endblock %}

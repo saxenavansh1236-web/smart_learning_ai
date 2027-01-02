@@ -82,6 +82,8 @@
       {{ nav(ep, 'dashboard', 'grid-1x2-fill', 'Dashboard') }}
       {{ nav(ep, 'features.chat', 'robot', 'AI Tutor') }}
       {{ nav('growth.notes_home' if ep and ep.startswith('growth.notes_') else ep, 'growth.notes_home', 'journal-richtext', 'Notes Helper') }}
+      {{ nav(ep, 'study_tools.videos', 'youtube', 'Video & PDF Notes') }}
+      {{ nav(ep, 'study_tools.study_time', 'stopwatch', 'Study Time') }}
       {{ nav(ep, 'features.path', 'signpost-split', 'Learning Path') }}
       {{ nav('interview.home' if ep and ep.startswith('interview.') else ep, 'interview.home', 'person-workspace', 'Interview Prep') }}
       {{ nav('mock_interview.home' if ep and ep.startswith('mock_interview.') else ep, 'mock_interview.home', 'camera-video', 'AI Mock Interview') }}
@@ -429,6 +431,31 @@
     while ((node = walker.nextNode())) node.nodeValue = node.nodeValue.replace(/\u{1F44B}|\u{1F525}/gu, '');
   });
 </script>
+
+{% if user and user.role != 'teacher' %}
+<script nonce="{{ csp_nonce }}">
+(function () {   // study timer
+  var form = document.querySelector('form[action$="/logout"]'), title = document.querySelector('.topbar');
+  if (!form || !title) return;
+  var label = document.createElement('span');
+  label.className = 'ms-auto small muted';
+  title.appendChild(label);
+  var active = Date.now();
+  ['click', 'keydown', 'mousemove', 'scroll', 'touchstart'].forEach(function (n) {
+    document.addEventListener(n, function () { active = Date.now(); }, { passive: true, capture: true });
+  });
+  function beat() {
+    if (document.hidden || Date.now() - active > 180000) return;
+    fetch("{{ url_for('study_tools.beat') }}", { method: 'POST', body: new FormData(form) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { label.textContent = 'Studied today: ' + d.minutes + ' min'; })
+      .catch(function () {});
+  }
+  beat();
+  setInterval(beat, 30000);
+})();
+</script>
+{% endif %}
 
 </body>
 </html>

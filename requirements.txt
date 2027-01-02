@@ -1,4 +1,6 @@
 flask
+gunicorn
 scikit-learn
 pypdf
 # anthropic   (only needed if you use Claude instead of Gemini)
+

@@ -47,19 +47,38 @@ _code = os.environ.get("TEACHER_CODE", "").strip()
 TEACHER_CODE = _code if len(_code) >= 10 and _code.upper() != "TEACH2026" else ""
 
 
+
+import os
+import secrets
+from pathlib import Path
+
+
 def get_secret_key():
-    """SECRET_KEY from the environment, else a random key stored once in .secret_key."""
-    key = os.environ.get("SECRET_KEY", "").strip()
-    if key:
-        return key
-    path = os.path.join(BASE_DIR, ".secret_key")
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            saved = f.read().strip()
-        if saved:
-            return saved
-    key = secrets.token_hex(32)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(key)
-    return key
+    # Production: always use a persistent environment variable
+    secret = os.environ.get("SECRET_KEY")
+
+    if secret:
+        return secret
+
+    # Never attempt to write files on Vercel
+    if os.environ.get("VERCEL"):
+        raise RuntimeError(
+            "SECRET_KEY environment variable is missing on Vercel."
+        )
+
+    # Local development: use the local secret file
+    path = Path(__file__).resolve().parent / ".secret_key"
+
+    if path.exists():
+        return path.read_text(encoding="utf-8").strip()
+
+    secret = secrets.token_urlsafe(48)
+
+    path.write_text(secret, encoding="utf-8")
+
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+    return secret

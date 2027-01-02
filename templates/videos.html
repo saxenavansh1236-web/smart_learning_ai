@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Video &amp; PDF Notes{% endblock %}
+{% block content %}
+<div class="card-x mb-3" style="height:auto">
+  <form method="post" enctype="multipart/form-data">{{ csrf_field() }}
+    <div class="d-flex gap-2 flex-wrap">
+      <input class="form-control w-auto flex-fill" name="url" type="url" placeholder="Paste a YouTube video link">
+      <select class="form-select w-auto" name="language"><option>English</option><option>Hinglish</option></select>
+      <button class="btn btn-brand" type="submit">Make notes and quiz</button>
+    </div>
+    <label class="small fw-bold mt-2" for="file">Or upload your notes (PDF, DOCX or TXT, up to 10 MB)</label>
+    <input class="form-control" type="file" id="file" name="file" accept=".pdf,.docx,.txt">
+    <details class="mt-2"><summary class="small muted">Captions not found? Paste the transcript here</summary>
+      <textarea class="form-control mt-2" name="transcript" rows="4" placeholder="The full transcript text, not the video title"></textarea></details>
+  </form>
+</div>
+{% if note %}
+<div class="card-x mb-3" style="height:auto">
+  <h4>{{ note.title }}</h4>
+  {% if note.video_id %}<a href="https://www.youtube.com/watch?v={{ note.video_id }}" target="_blank" rel="noopener noreferrer">Watch the video</a>{% endif %}
+  <p class="mt-2">{{ note.summary }}</p>
+  {% for s in note.sections %}<h6 class="fw-bold mt-3">{{ s.heading }}</h6><ul>{% for p in s.points %}<li>{{ p }}</li>{% endfor %}</ul>{% endfor %}
+  {% if note.terms %}<h6 class="fw-bold">Key terms</h6>{% for t in note.terms %}<div><b>{{ t.term }}:</b> {{ t.meaning }}</div>{% endfor %}{% endif %}
+  <form method="post" action="{{ url_for('study_tools.video_quiz', note_id=note.id) }}" class="mt-3">{{ csrf_field() }}
+    <button class="btn btn-brand">Practise MCQ quiz</button></form>
+  <div class="tiny muted mt-2">AI-written from your video or file. Check important points against the source.</div>
+</div>
+{% endif %}
+{% if items %}<div class="card-x" style="height:auto"><div class="card-title-x">Saved notes</div>
+  <div class="d-flex gap-2 flex-wrap">{% for i in items %}<a class="btn-soft" href="{{ url_for('study_tools.videos', id=i.id) }}">{{ i.title }}</a>{% endfor %}</div></div>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+  // Long transcripts are too big to send, so keep evenly spaced parts from start to end.
+  document.querySelector('textarea[name="transcript"]').form.addEventListener('submit', function () {
+    var box = this.querySelector('textarea[name="transcript"]');
+    var text = box.value.replace(/\b(\d{1,2}:)?\d{1,2}:\d{2}\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (text.length > 29500) {
+      var size = 2900, step = Math.floor((text.length - size) / 9), parts = [];
+      for (var i = 0; i < 10; i++) parts.push(text.substr(i * step, size));
+      box.value = parts.join(' [...] ');
+    }
+    var button = this.querySelector('button');
+    button.disabled = true;
+    button.textContent = 'Working, please wait...';
+  });
+</script>
+{% endblock %}

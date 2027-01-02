@@ -1,27 +1,113 @@
 
-"""Database layer for Smart Learning Ecosystem."""
+"""Database layer for Smart Learning Ecosystem.
+
+Supports:
+- Local development with SQLite
+- Render production with persistent disk
+- SQLite WAL mode
+- Automatic database initialization
+- Safe schema migrations
+"""
+
+import os
 import sqlite3
 import random
+
+from pathlib import Path
 from datetime import datetime, date
 
 from questions_data import QUESTIONS
 from concepts_data import concept_for
 
-DB_NAME = "database.db"
+
+import os
+import sqlite3
+import random
+from pathlib import Path
+from datetime import datetime, date
+
+from questions_data import QUESTIONS
+from concepts_data import concept_for
+
+# Persistent database path on Render
+DB_NAME = os.environ.get(
+    "DATABASE_PATH",
+    str(Path(__file__).resolve().parent / "database.db")
+)
+
+# Ensure database directory exists
+Path(DB_NAME).parent.mkdir(parents=True, exist_ok=True)
 
 
 def get_db():
-    conn = sqlite3.connect(DB_NAME)
+    conn = sqlite3.connect(DB_NAME, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = DELETE")
+    conn.execute("PRAGMA busy_timeout = 30000")
     return conn
 
+
+
+# ============================================================
+# DATABASE CONFIGURATION
+# ============================================================
+
+BASE_DIR = Path(__file__).resolve().parent
+
+# Render:
+# DATABASE_PATH=/var/data/database.db
+#
+# Local development:
+# Uses database.db in the project directory.
+
+DB_NAME = Path(
+    os.environ.get(
+        "DATABASE_PATH",
+        str(BASE_DIR / "database.db")
+    )
+).expanduser().resolve()
+
+# Create the database directory if it does not exist.
+DB_NAME.parent.mkdir(parents=True, exist_ok=True)
+
+
+# ============================================================
+# DATABASE CONNECTION
+# ============================================================
+
+def get_db():
+    """Create and return a SQLite database connection."""
+
+    conn = sqlite3.connect(
+        str(DB_NAME),
+        timeout=30
+    )
+
+    conn.row_factory = sqlite3.Row
+
+    # Enable foreign key constraints.
+    conn.execute("PRAGMA foreign_keys = ON")
+
+    # Wait for database locks instead of immediately failing.
+    conn.execute("PRAGMA busy_timeout = 30000")
+
+    return conn
+
+
+# ============================================================
+# CONSTANTS
+# ============================================================
 
 ASSESSMENT_ONLY = (
     "AND COALESCE(topic, '') != 'Spaced Revision' "
     "AND COALESCE(topic, '') NOT LIKE 'Practice:%'"
 )
 
+
+# ============================================================
+# DATE AND TIME HELPERS
+# ============================================================
 
 def now_str():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -31,19 +117,50 @@ def today_str():
     return date.today().isoformat()
 
 
-def add_column(conn, table, column_def):
-    name = column_def.split()[0]
-    existing = [
-        row[1] for row in conn.execute(f"PRAGMA table_info({table})")
-    ]
-    if name not in existing:
-        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column_def}")
+# ============================================================
+# DATABASE MIGRATION HELPER
+# ============================================================
 
+def add_column(conn, table, column_def):
+    """Add a column only if it does not already exist."""
+
+    name = column_def.split()[0]
+
+    existing = [
+        row[1]
+        for row in conn.execute(
+            f"PRAGMA table_info({table})"
+        )
+    ]
+
+    if name not in existing:
+        conn.execute(
+            f"ALTER TABLE {table} ADD COLUMN {column_def}"
+        )
+
+
+# ============================================================
+# DATABASE INITIALIZATION
+# ============================================================
 
 def init_db():
+    """Create database tables, indexes and migrate older schemas."""
+
     conn = get_db()
 
-    conn.executescript("""
+    try:
+
+        # SQLite production configuration.
+        # WAL improves concurrent read/write handling.
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = NORMAL")
+
+        conn.executescript("""
+
+        -- ==================================================
+        -- USERS
+        -- ==================================================
+
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
@@ -53,6 +170,11 @@ def init_db():
             attendance REAL,
             attendance_set INTEGER DEFAULT 0
         );
+
+
+        -- ==================================================
+        -- QUESTIONS
+        -- ==================================================
 
         CREATE TABLE IF NOT EXISTS questions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,6 +190,11 @@ def init_db():
             explanation TEXT
         );
 
+
+        -- ==================================================
+        -- QUIZ SESSIONS
+        -- ==================================================
+
         CREATE TABLE IF NOT EXISTS quiz_sessions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -77,6 +204,11 @@ def init_db():
             date TEXT DEFAULT CURRENT_TIMESTAMP,
             kind TEXT DEFAULT 'pre'
         );
+
+
+        -- ==================================================
+        -- QUIZ ATTEMPTS
+        -- ==================================================
 
         CREATE TABLE IF NOT EXISTS attempts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -89,6 +221,11 @@ def init_db():
             date TEXT DEFAULT CURRENT_TIMESTAMP
         );
 
+
+        -- ==================================================
+        -- SPACED REPETITION
+        -- ==================================================
+
         CREATE TABLE IF NOT EXISTS reviews (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -98,6 +235,11 @@ def init_db():
             UNIQUE(user_id, question_id)
         );
 
+
+        -- ==================================================
+        -- LOGIN ATTEMPTS
+        -- ==================================================
+
         CREATE TABLE IF NOT EXISTS login_attempts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             email TEXT,
@@ -105,6 +247,11 @@ def init_db():
             success INTEGER,
             ts REAL
         );
+
+
+        -- ==================================================
+        -- SECURITY AUDIT LOG
+        -- ==================================================
 
         CREATE TABLE IF NOT EXISTS audit_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -117,6 +264,11 @@ def init_db():
             ip TEXT
         );
 
+
+        -- ==================================================
+        -- AI TUTOR MEMORY
+        -- ==================================================
+
         CREATE TABLE IF NOT EXISTS tutor_memory (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -126,6 +278,11 @@ def init_db():
             UNIQUE(user_id, concept)
         );
 
+
+        -- ==================================================
+        -- INTERVIEW SETS
+        -- ==================================================
+
         CREATE TABLE IF NOT EXISTS interview_sets (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -133,6 +290,7 @@ def init_db():
             skills TEXT,
             created TEXT
         );
+
 
         CREATE TABLE IF NOT EXISTS interview_questions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -150,6 +308,7 @@ def init_db():
             example TEXT
         );
 
+
         CREATE TABLE IF NOT EXISTS interview_attempts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -161,6 +320,11 @@ def init_db():
             UNIQUE(user_id, question_id)
         );
 
+
+        -- ==================================================
+        -- CHAT MESSAGES
+        -- ==================================================
+
         CREATE TABLE IF NOT EXISTS chat_messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -168,6 +332,11 @@ def init_db():
             content TEXT NOT NULL,
             date TEXT
         );
+
+
+        -- ==================================================
+        -- LEARNING ROADMAPS
+        -- ==================================================
 
         CREATE TABLE IF NOT EXISTS roadmaps (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -177,6 +346,7 @@ def init_db():
             summary TEXT DEFAULT '',
             created TEXT
         );
+
 
         CREATE TABLE IF NOT EXISTS roadmap_stages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -190,6 +360,11 @@ def init_db():
             done INTEGER DEFAULT 0,
             done_date TEXT
         );
+
+
+        -- ==================================================
+        -- LEARNING GROWTH
+        -- ==================================================
 
         CREATE TABLE IF NOT EXISTS learning_cycles (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -205,6 +380,11 @@ def init_db():
             status TEXT DEFAULT 'active',
             closed TEXT
         );
+
+
+        -- ==================================================
+        -- TEACHER INTERVENTIONS
+        -- ==================================================
 
         CREATE TABLE IF NOT EXISTS teacher_interventions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -225,6 +405,11 @@ def init_db():
             baseline_session_id INTEGER DEFAULT 0
         );
 
+
+        -- ==================================================
+        -- NOTES HELPER
+        -- ==================================================
+
         CREATE TABLE IF NOT EXISTS note_guides (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -238,6 +423,11 @@ def init_db():
             syllabus_note TEXT DEFAULT '',
             created TEXT
         );
+
+
+        -- ==================================================
+        -- AI MOCK INTERVIEWS
+        -- ==================================================
 
         CREATE TABLE IF NOT EXISTS mock_interviews (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -256,6 +446,7 @@ def init_db():
             created TEXT,
             completed TEXT
         );
+
 
         CREATE TABLE IF NOT EXISTS mock_turns (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -282,6 +473,11 @@ def init_db():
             answered_at TEXT
         );
 
+
+        -- ==================================================
+        -- INDEXES
+        -- ==================================================
+
         CREATE INDEX IF NOT EXISTS idx_attempts_user
             ON attempts(user_id);
 
@@ -305,81 +501,187 @@ def init_db():
 
         CREATE INDEX IF NOT EXISTS idx_mock_turns_interview
             ON mock_turns(interview_id);
-    """)
 
-    # Migrations for older databases.
-    add_column(conn, "questions", "subtopic TEXT")
-    add_column(conn, "questions", "explanation TEXT")
-    add_column(conn, "quiz_sessions", "topic TEXT")
-    add_column(conn, "quiz_sessions", "kind TEXT DEFAULT 'pre'")
-    add_column(conn, "attempts", "chosen TEXT")
-    add_column(conn, "users", "attendance REAL")
-    add_column(conn, "users", "attendance_set INTEGER DEFAULT 0")
-    add_column(conn, "roadmaps", "source TEXT DEFAULT 'expert'")
-    add_column(conn, "roadmaps", "summary TEXT DEFAULT ''")
-    add_column(conn, "roadmap_stages", "pos INTEGER DEFAULT 0")
-    add_column(conn, "roadmap_stages", "why TEXT DEFAULT ''")
-    add_column(conn, "roadmap_stages", "topics TEXT DEFAULT '[]'")
-    add_column(conn, "roadmap_stages", "prerequisites TEXT DEFAULT '[]'")
-    add_column(conn, "roadmap_stages", "done_date TEXT")
-    add_column(conn, "note_guides", "pages_read INTEGER DEFAULT 0")
-    add_column(conn, "note_guides", "syllabus_note TEXT DEFAULT ''")
+        """)
 
-    # Keep existing quiz records as normal pre/regular quizzes.
-    conn.execute("""
-        UPDATE quiz_sessions
-        SET kind = 'pre'
-        WHERE kind IS NULL OR kind = ''
-    """)
+        # ==================================================
+        # MIGRATIONS FOR OLDER DATABASES
+        # ==================================================
 
-    # Add built-in questions without duplicating existing questions.
-    existing = {
-        row[0]
-        for row in conn.execute("SELECT question FROM questions")
-    }
+        add_column(conn, "questions", "subtopic TEXT")
+        add_column(conn, "questions", "explanation TEXT")
 
-    letters = ["A", "B", "C", "D"]
+        add_column(conn, "quiz_sessions", "topic TEXT")
+        add_column(conn, "quiz_sessions", "kind TEXT DEFAULT 'pre'")
 
-    for topic, diff, question, correct, *wrong in QUESTIONS:
-        if question in existing:
-            continue
+        add_column(conn, "attempts", "chosen TEXT")
 
-        options = [correct] + wrong
-        random.shuffle(options)
-        correct_letter = letters[options.index(correct)]
+        add_column(conn, "users", "attendance REAL")
+        add_column(conn, "users", "attendance_set INTEGER DEFAULT 0")
 
-        conn.execute(
-            """
-            INSERT INTO questions (
-                topic, difficulty, question,
-                option_a, option_b, option_c, option_d,
-                correct_answer
+        add_column(conn, "roadmaps", "source TEXT DEFAULT 'expert'")
+        add_column(conn, "roadmaps", "summary TEXT DEFAULT ''")
+
+        add_column(conn, "roadmap_stages", "pos INTEGER DEFAULT 0")
+        add_column(conn, "roadmap_stages", "why TEXT DEFAULT ''")
+        add_column(conn, "roadmap_stages", "topics TEXT DEFAULT '[]'")
+        add_column(conn, "roadmap_stages", "prerequisites TEXT DEFAULT '[]'")
+        add_column(conn, "roadmap_stages", "done_date TEXT")
+
+        add_column(conn, "note_guides", "pages_read INTEGER DEFAULT 0")
+        add_column(conn, "note_guides", "syllabus_note TEXT DEFAULT ''")
+
+
+        # ==================================================
+        # DEFAULT QUIZ SESSION TYPE
+        # ==================================================
+
+        conn.execute("""
+            UPDATE quiz_sessions
+            SET kind = 'pre'
+            WHERE kind IS NULL OR kind = ''
+        """)
+
+
+        # ==================================================
+        # INSERT BUILT-IN QUESTIONS
+        # ==================================================
+
+        existing = {
+            row[0]
+            for row in conn.execute(
+                "SELECT question FROM questions"
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                topic,
-                diff,
-                question,
-                *options,
-                correct_letter
+        }
+
+        letters = ["A", "B", "C", "D"]
+
+        for topic, diff, question, correct, *wrong in QUESTIONS:
+
+            if question in existing:
+                continue
+
+            options = [correct] + wrong
+
+            random.shuffle(options)
+
+            correct_letter = letters[
+                options.index(correct)
+            ]
+
+            conn.execute(
+                """
+                INSERT INTO questions (
+                    topic,
+                    difficulty,
+                    question,
+                    option_a,
+                    option_b,
+                    option_c,
+                    option_d,
+                    correct_answer
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    topic,
+                    diff,
+                    question,
+                    *options,
+                    correct_letter
+                )
             )
+
+            # Prevent duplicate questions within this initialization.
+            existing.add(question)
+
+
+        # ==================================================
+        # ASSIGN CONCEPTS TO BUILT-IN QUESTIONS
+        # ==================================================
+
+        rows = conn.execute("""
+            SELECT id, topic, question
+            FROM questions
+            WHERE subtopic IS NULL OR subtopic = ''
+        """).fetchall()
+
+        for row in rows:
+
+            concept = concept_for(
+                row["topic"],
+                row["question"]
+            )
+
+            if concept:
+
+                conn.execute(
+                    """
+                    UPDATE questions
+                    SET subtopic = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        concept,
+                        row["id"]
+                    )
+                )
+
+
+        # ==================================================
+        # COMMIT DATABASE CHANGES
+        # ==================================================
+
+        conn.commit()
+
+        print(
+            f"Database initialized successfully: {DB_NAME}"
         )
 
-    # Assign concepts to built-in questions.
-    rows = conn.execute("""
-        SELECT id, topic, question
-        FROM questions
-        WHERE subtopic IS NULL OR subtopic = ''
-    """).fetchall()
+    except Exception:
 
-    for row in rows:
-        concept = concept_for(row["topic"], row["question"])
-        if concept:
-            conn.execute(
-                "UPDATE questions SET subtopic = ? WHERE id = ?",
-                (concept, row["id"])
-            )
+        conn.rollback()
+        raise
 
-    conn.commit()
-    conn.close()
+    finally:
+
+        conn.close()
+
+
+# ============================================================
+# DATABASE INFORMATION
+# ============================================================
+
+def database_info():
+    """Return basic database information for diagnostics."""
+
+    conn = get_db()
+
+    try:
+
+        tables = conn.execute("""
+            SELECT name
+            FROM sqlite_master
+            WHERE type = 'table'
+            ORDER BY name
+        """).fetchall()
+
+        user_count = conn.execute(
+            "SELECT COUNT(*) FROM users"
+        ).fetchone()[0]
+
+        question_count = conn.execute(
+            "SELECT COUNT(*) FROM questions"
+        ).fetchone()[0]
+
+        return {
+            "database_path": str(DB_NAME),
+            "database_exists": DB_NAME.exists(),
+            "tables": [row["name"] for row in tables],
+            "user_count": user_count,
+            "question_count": question_count
+        }
+
+    finally:
+
+        conn.close()

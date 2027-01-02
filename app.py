@@ -15,6 +15,7 @@ from interview_routes import bp as interview_bp
 from mock_interview_routes import bp as mock_interview_bp
 from growth_routes import bp as growth_bp
 from modules.topic_map import bp as topic_map_bp
+from modules.study_tools import bp as study_tools_bp
 from security import (init_security, audit, login_lock_minutes, record_login, valid_email, valid_name,
                       password_problem, clean_topic, clean_text)
 from modules.quiz import QUIZ_LENGTH, count_questions, initial_ability, update_ability, pick_question, ability_label
@@ -48,6 +49,15 @@ app.register_blueprint(interview_bp)
 app.register_blueprint(mock_interview_bp)
 app.register_blueprint(growth_bp)
 app.register_blueprint(topic_map_bp)
+app.register_blueprint(study_tools_bp)
+
+# Runs under Gunicorn (Render) and locally.
+init_db()
+try:
+    from modules.predictor import get_model
+    get_model()
+except Exception as e:
+    print("Prediction model not ready:", e)
 
 DUMMY_HASH = generate_password_hash("not-a-real-password")
 
@@ -350,10 +360,4 @@ def quiz_result(sid):
 
 # ---------------- APPLICATION START ----------------
 if __name__ == "__main__":
-    init_db()
-    try:
-        from modules.predictor import get_model
-        get_model()
-    except Exception as e:
-        print("Prediction model not ready:", e)
     app.run(debug=config.DEBUG)
