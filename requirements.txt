@@ -2,6 +2,5 @@ flask
 gunicorn
 scikit-learn
 pypdf
-turso_serverless
 # anthropic   (only needed if you use Claude instead of Gemini)
 
